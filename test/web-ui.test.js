@@ -168,3 +168,45 @@ test('GitHub Pages: thao tác chỉ đọc tự thử lại khi Google tạm l�
   errors = errors.filter((e) => !/Failed to load resource/.test(e));
   assert.deepEqual(errors, []);
 });
+
+test('GitHub Pages trên điện thoại: chụp ảnh bằng máy ảnh, chọn nhiều file, đổi thứ tự, biểu mẫu toàn màn hình', async () => {
+  const { ctx, p } = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await p.goto(srv.webUrl + '?tau=BN-01');
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForSelector('.ship-head');
+  // khung trang công khai được thu gọn trên điện thoại
+  assert.equal(await p.$eval('#pubWrap', (d) => d.open), false);
+  await p.click('[data-add=BAO_HIEM]');
+  await p.waitForSelector('#dCam');
+  assert.ok(await p.isVisible('#dCam'), 'nút Chụp ảnh hiện trên điện thoại');
+  assert.equal(await p.getAttribute('#dCamIn', 'capture'), 'environment');
+  assert.equal(await p.getAttribute('#dFiles', 'multiple'), '');
+  // ô nhập >= 16px để iPhone không phóng to
+  assert.ok(parseFloat(await p.$eval('#dSo', (i) => getComputedStyle(i).fontSize)) >= 16);
+  // biểu mẫu chiếm trọn chiều ngang, không tràn ngang
+  const over = await p.$eval('.modal-bg', (b) => b.scrollWidth - b.clientWidth);
+  assert.ok(over <= 1, 'không tràn ngang: ' + over);
+  await p.setInputFiles('#dCamIn', [path.join(FX, 'dangkiem.jpg')]);
+  await p.waitForFunction(() => document.querySelectorAll('#flist .fitem').length === 1);
+  assert.match(await p.textContent('#dCamT'), /Chụp thêm trang/);
+  await p.setInputFiles('#dFiles', [path.join(FX, 'baohiem.pdf')]);
+  await p.waitForFunction(() => document.querySelectorAll('#flist .fitem').length === 2);
+  assert.match(await p.textContent('#flist .fitem:nth-child(1)'), /Trang 1\s*dangkiem/);
+  await p.click('[data-up="1"]');
+  assert.match(await p.textContent('#flist .fitem:nth-child(1)'), /Trang 1\s*baohiem/);
+  assert.match(await p.textContent('#uplSt'), /2 file mới/);
+  await shot('w07-dien-thoai-tai-file', p);
+  // nút Lưu luôn nhìn thấy ở cuối màn hình
+  const box = await p.locator('#dSave').boundingBox();
+  assert.ok(box && box.y + box.height <= 844 && box.height >= 44, 'nút Lưu to, nằm trong màn hình');
+  await p.fill('#dHet', '2027-06-30');
+  await p.click('#dSave');
+  await p.locator('.toast', { hasText: /Đã lưu hồ sơ/ }).waitFor();
+  const saved = Object.values(srv.env.files).filter((f) => /BAO_HIEM/.test(f.name)).sort((a, b) => a.name.localeCompare(b.name));
+  assert.deepEqual(saved.map((f) => f.name.split('.').pop()), ['pdf', 'jpg'], 'thứ tự trang được giữ khi lưu');
+  // bảng trên điện thoại thành thẻ dọc có nhãn
+  await p.click('.nav button[data-v=dash]');
+  await p.waitForSelector('table.tbl.stack td[data-label="Tàu"]');
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
