@@ -21,7 +21,7 @@ Link Apps Script cũ (`script.google.com/macros/s/…/exec`) và **mã QR đã i
 3. **Cấp quyền cho GitHub đưa code lên** (một lần): mở link cấp quyền (Claude gửi, hoặc chạy `node scripts/authorize.js`), chọn hosobienngoc@gmail.com → **Cho phép**. Trình duyệt chuyển sang một trang báo lỗi `localhost`, đó là bình thường: sao chép **toàn bộ địa chỉ** trên thanh địa chỉ và gửi lại. Quyền này chỉ cho phép sửa code và bản triển khai Apps Script, không đọc được Drive, Sheet hay Gmail.
 4. Bấm **Merge** pull request trên GitHub. Vài phút sau trang <https://hosobienngoc.github.io/ho_so_tau/> chạy.
 
-Ba thông tin ở bước 2 và 3 được cất trong **GitHub → Settings → Secrets and variables → Actions** với tên `GAS_SCRIPT_ID`, `GAS_CREDENTIALS` (và `GAS_DEPLOYMENT_ID` nếu có nhiều bản triển khai). Link ứng dụng web được ghi vào file `web/config.js`.
+Ba thông tin ở bước 2 và 3 được cất trong **GitHub → Settings → Secrets and variables → Actions** với tên `GAS_CREDENTIALS` (và `GAS_DEPLOYMENT_ID` nếu có nhiều bản triển khai). ID dự án nằm trong `apps-script/deploy.json`. Link ứng dụng web được ghi vào file `web/config.js`.
 
 > Không muốn cấp quyền? Vẫn chạy được: dán nội dung `Code.gs` và `Index.html` mới (tải ở mục **Actions → lần chạy mới nhất → build**, thư mục `apps-script`) vào Apps Script như trước, rồi **Triển khai → Quản lý các bản triển khai → bút chì → Phiên bản mới → Triển khai**.
 
