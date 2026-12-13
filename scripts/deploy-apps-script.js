@@ -3,7 +3,7 @@
 //
 // Biến môi trường (đặt trong GitHub > Settings > Secrets and variables > Actions):
 //   GAS_CREDENTIALS   JSON {"client_id","client_secret","refresh_token"} (tạo bằng scripts/authorize.js)
-//   GAS_SCRIPT_ID     ID dự án Apps Script (Cài đặt dự án > Mã tập lệnh)
+//   GAS_SCRIPT_ID     (tùy chọn) ID dự án Apps Script; mặc định lấy từ apps-script/deploy.json
 //   GAS_DEPLOYMENT_ID (tùy chọn) ID bản triển khai ứng dụng web. Bỏ trống: tự tìm bản triển khai web duy nhất.
 const fs = require('fs');
 const path = require('path');
@@ -55,9 +55,11 @@ function same(remote, local) {
 }
 
 async function main() {
-  const raw = process.env.GAS_CREDENTIALS, scriptId = (process.env.GAS_SCRIPT_ID || '').trim();
+  let fileId = '';
+  try { fileId = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps-script', 'deploy.json'), 'utf8')).scriptId || ''; } catch (e) { fileId = ''; }
+  const raw = process.env.GAS_CREDENTIALS, scriptId = (process.env.GAS_SCRIPT_ID || fileId).trim();
   if (!raw || !scriptId) {
-    console.log('::notice::Chưa cấu hình GAS_CREDENTIALS / GAS_SCRIPT_ID nên bỏ qua bước đưa code lên Apps Script.');
+    console.log('::notice::Chưa có secret GAS_CREDENTIALS (hoặc ID dự án) nên bỏ qua bước đưa code lên Apps Script.');
     return;
   }
   const cred = JSON.parse(raw);
