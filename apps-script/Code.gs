@@ -637,6 +637,24 @@ function docStatus_(doc, today, threshold) {
   return { code: 'ok', label: 'Còn hạn', days: d };
 }
 
+/* Mỗi loại giấy của một tàu chỉ có MỘT bản hiện hành: bản mới nhất (theo ngày cấp, rồi thời điểm tạo).
+ * Các bản cũ giữ lại làm lịch sử (Đã thay thế); trang công khai, nhắc hạn, thống kê chỉ dùng bản mới nhất. */
+function docRank_(d) { return (d.ngay_cap || String(d.tao_luc || '').slice(0, 10)) + '|' + (d.tao_luc || ''); }
+function latestIds_() {
+  if (CTX.latest) return CTX.latest;
+  var best = {};
+  T_('HoSo').all().forEach(function (d) {
+    if (d.hieu_luc !== CURRENT) return;
+    var k = d.ma_tau + '|' + d.ma_loai;
+    if (!best[k] || docRank_(d) > docRank_(best[k])) best[k] = d;
+  });
+  var ids = {};
+  Object.keys(best).forEach(function (k) { ids[best[k].id] = true; });
+  CTX.latest = ids;
+  return ids;
+}
+function isLive_(d) { return d.hieu_luc === CURRENT && !!latestIds_()[d.id]; }
+
 function parseFiles_(s) { try { var a = JSON.parse(s || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 
 function docOut_(d, types, today, threshold, user) {
@@ -658,7 +676,7 @@ function shipSummaries_(ships) {
   var threshold = int_(config_().nguong_sap_het_han, 30);
   var types = typesMap_();
   var required = Object.keys(types).filter(function (k) { return bool_(types[k].bat_buoc) && types[k].trang_thai !== STOPPED; });
-  var docs = T_('HoSo').filter(function (d) { return d.hieu_luc === CURRENT; });
+  var docs = T_('HoSo').filter(isLive_);
   var byShip = {};
   docs.forEach(function (d) { (byShip[d.ma_tau] = byShip[d.ma_tau] || []).push(d); });
   return ships.map(function (s) {
@@ -696,7 +714,7 @@ function hDashboard_(u) {
   var types = typesMap_();
   var shipNames = {};
   ships.forEach(function (s) { shipNames[s.ma_tau] = s.ten_tau; });
-  var items = T_('HoSo').filter(function (d) { return d.hieu_luc === CURRENT && shipNames[d.ma_tau] !== undefined; })
+  var items = T_('HoSo').filter(function (d) { return isLive_(d) && shipNames[d.ma_tau] !== undefined; })
     .map(function (d) { var o = docOut_(d, types, today, threshold, u); o.ten_tau = shipNames[d.ma_tau]; return o; })
     .filter(function (d) { return d.status !== 'ok'; })
     .sort(function (a, b) { return a.days - b.days; });
@@ -705,7 +723,7 @@ function hDashboard_(u) {
   var counts = { ships: ships.length, expired: 0, soon: 0, missing: missing.length, ok_ships: 0 };
   items.forEach(function (d) { counts[d.status]++; });
   sums.forEach(function (x) { if (x.overall === 'ok') counts.ok_ships++; });
-  var calendar = T_('HoSo').filter(function (d) { return d.hieu_luc === CURRENT && d.ngay_het_han && shipNames[d.ma_tau] !== undefined; })
+  var calendar = T_('HoSo').filter(function (d) { return isLive_(d) && d.ngay_het_han && shipNames[d.ma_tau] !== undefined; })
     .map(function (d) { var st = docStatus_(d, today, threshold); return { d: d.ngay_het_han, ma_tau: d.ma_tau, ten_tau: shipNames[d.ma_tau], ten_loai: (types[d.ma_loai] || {}).ten_loai || d.ma_loai, so_hieu: d.so_hieu, status: st.code }; })
     .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
   return { today: today, threshold: threshold, counts: counts, items: items.slice(0, 200), missing: missing.slice(0, 200), calendar: calendar.slice(0, 3000) };
@@ -732,8 +750,10 @@ function hGetShip_(u, p) {
     .sort(function (a, b) { return int_(a.thu_tu, 99) - int_(b.thu_tu, 99); })
     .map(function (t) {
       var mine = docs.filter(function (d) { return d.ma_loai === t.ma_loai; });
-      var cur = mine.filter(function (d) { return d.hieu_luc === CURRENT; }).sort(function (a, b) { return (b.ngay_cap || '').localeCompare(a.ngay_cap || ''); });
-      var hist = mine.filter(function (d) { return d.hieu_luc === REPLACED; }).sort(function (a, b) { return (b.ngay_cap || '').localeCompare(a.ngay_cap || ''); });
+      var live = latestIds_();
+      var byRank = function (a, b) { return docRank_(b).localeCompare(docRank_(a)); };
+      var cur = mine.filter(function (d) { return d.hieu_luc === CURRENT && live[d.id]; });
+      var hist = mine.filter(function (d) { return d.hieu_luc === REPLACED || (d.hieu_luc === CURRENT && !live[d.id]); }).sort(byRank);
       var st = cur.length === 0 ? (bool_(t.bat_buoc) && t.trang_thai !== STOPPED ? 'missing' : 'none') :
         cur.some(function (d) { return d.status === 'expired'; }) ? 'expired' : cur.some(function (d) { return d.status === 'soon'; }) ? 'soon' : 'ok';
       return { ma_loai: t.ma_loai, ten_loai: t.ten_loai, co_thoi_han: bool_(t.co_thoi_han), bat_buoc: bool_(t.bat_buoc), thoi_han_thang: t.thoi_han_thang, status: st, current: cur, history: hist };
@@ -842,13 +862,21 @@ function hSaveDoc_(u, p) {
     doc = { id: shortId_('HS'), ma_tau: maTau, ma_loai: maLoai, so_hieu: so, co_quan_cap: cq, ngay_cap: cap, ngay_het_han: het, files: '[]', cong_khai: p.cong_khai ? 'TRUE' : 'FALSE', hieu_luc: CURRENT, thay_the_boi: '', ghi_chu: note, tao_boi: u.username, tao_luc: now, sua_boi: u.username, sua_luc: now };
     var saved = saveUploads_(ship, type, doc, uploads);
     doc.files = JSON.stringify(saved);
+    // Các bản hiện hành cùng loại của tàu này: bản mới nhất giữ hiện hành, các bản khác chuyển thành lịch sử (không xóa file).
+    var group = docsT.filter(function (d) { return d.ma_tau === maTau && d.ma_loai === maLoai && d.hieu_luc === CURRENT; });
     doc = docsT.insert(doc);
-    if (replaced) {
-      replaced.hieu_luc = REPLACED; replaced.thay_the_boi = doc.id; replaced.sua_boi = u.username; replaced.sua_luc = now;
-      docsT.update(replaced);
-      moveToArchive_(ship, parseFiles_(replaced.files).map(function (f) { return f.id; }));
-    }
-    logAction_(u, replaced ? 'gia_han' : 'them_ho_so', doc.id, ship.ten_tau + ' · ' + type.ten_loai + (replaced ? ' (thay ' + replaced.id + ')' : ''));
+    var newest = doc;
+    if (!replaced) group.forEach(function (d) { if (docRank_(d) > docRank_(newest)) newest = d; });
+    var older = group.concat([doc]).filter(function (d) { return d !== newest; });
+    older.forEach(function (d) {
+      d.hieu_luc = REPLACED; d.thay_the_boi = newest.id; d.sua_boi = u.username; d.sua_luc = now;
+      docsT.update(d);
+      moveToArchive_(ship, parseFiles_(d.files).map(function (f) { return f.id; }));
+    });
+    CTX.latest = null;
+    var oldIds = older.filter(function (d) { return d !== doc; }).map(function (d) { return d.id; });
+    logAction_(u, replaced ? 'gia_han' : newest !== doc ? 'them_ban_cu' : oldIds.length ? 'ban_moi' : 'them_ho_so', doc.id,
+      ship.ten_tau + ' · ' + type.ten_loai + (oldIds.length ? ' (thay ' + oldIds.join(', ') + ')' : newest !== doc ? ' (lưu vào lịch sử, bản hiện hành ' + newest.id + ')' : ''));
   } else {
     var files = parseFiles_(doc.files);
     var removed = files.filter(function (f) { return removeIds.indexOf(f.id) >= 0; });
@@ -873,10 +901,19 @@ function hDeleteDoc_(u, p) {
   if (!d || d.hieu_luc === DELETED) fail_('Không tìm thấy hồ sơ.', 'NOT_FOUND');
   if (u.vai_tro !== 'admin') fail_('Chỉ quản trị viên được xóa hồ sơ.', 'FORBIDDEN');
   var ship = T_('Tau').by('ma_tau', d.ma_tau);
+  var wasCurrent = d.hieu_luc === CURRENT;
   d.hieu_luc = DELETED; d.sua_boi = u.username; d.sua_luc = nowIso_();
   T_('HoSo').update(d);
   if (ship) moveToArchive_(ship, parseFiles_(d.files).map(function (f) { return f.id; }));
-  logAction_(u, 'xoa_ho_so', d.id, (ship ? ship.ten_tau : d.ma_tau) + ' · ' + d.ma_loai);
+  // Xóa nhầm bản mới nhất: bản trước đó (nó đã thay thế) trở lại làm bản hiện hành.
+  var restored = null;
+  if (wasCurrent && !T_('HoSo').find(function (x) { return x.ma_tau === d.ma_tau && x.ma_loai === d.ma_loai && x.hieu_luc === CURRENT; })) {
+    T_('HoSo').filter(function (x) { return x.ma_tau === d.ma_tau && x.ma_loai === d.ma_loai && x.hieu_luc === REPLACED && x.thay_the_boi === d.id; })
+      .forEach(function (x) { if (!restored || docRank_(x) > docRank_(restored)) restored = x; });
+    if (restored) { restored.hieu_luc = CURRENT; restored.thay_the_boi = ''; restored.sua_boi = u.username; restored.sua_luc = d.sua_luc; T_('HoSo').update(restored); }
+  }
+  CTX.latest = null;
+  logAction_(u, 'xoa_ho_so', d.id, (ship ? ship.ten_tau : d.ma_tau) + ' · ' + d.ma_loai + (restored ? ' (khôi phục bản trước ' + restored.id + ')' : ''));
   return true;
 }
 
@@ -1101,7 +1138,7 @@ function hPublicShip_(_, p) {
   var types = typesMap_();
   var today = today_();
   var threshold = int_(config_().nguong_sap_het_han, 30);
-  var docs = T_('HoSo').filter(function (d) { return d.ma_tau === s.ma_tau && d.hieu_luc === CURRENT && d.cong_khai === 'TRUE'; })
+  var docs = T_('HoSo').filter(function (d) { return d.ma_tau === s.ma_tau && isLive_(d) && d.cong_khai === 'TRUE'; })
     .map(function (d) {
       var o = docOut_(d, types, today, threshold, null);
       return { id: o.id, ten_loai: o.ten_loai, so_hieu: o.so_hieu, co_quan_cap: o.co_quan_cap, ngay_cap: o.ngay_cap, ngay_het_han: o.ngay_het_han, status: o.status, status_label: o.status_label, files: o.files.map(function (f) { return { id: f.id, name: f.name, mime: f.mime }; }), thu_tu: int_((types[d.ma_loai] || {}).thu_tu, 99) };
@@ -1112,7 +1149,7 @@ function hPublicShip_(_, p) {
 function hPublicFile_(_, p) {
   var s = publicShipRec_(p.token);
   var fid = String(p.fileId || '');
-  var doc = T_('HoSo').find(function (d) { return d.ma_tau === s.ma_tau && d.hieu_luc === CURRENT && d.cong_khai === 'TRUE' && parseFiles_(d.files).some(function (f) { return f.id === fid; }); });
+  var doc = T_('HoSo').find(function (d) { return d.ma_tau === s.ma_tau && isLive_(d) && d.cong_khai === 'TRUE' && parseFiles_(d.files).some(function (f) { return f.id === fid; }); });
   if (!doc) fail_('Không tìm thấy file.', 'NOT_FOUND');
   var meta = parseFiles_(doc.files).filter(function (f) { return f.id === fid; })[0];
   return fileOut_(fid, meta);
@@ -1145,7 +1182,7 @@ function buildReminders_() {
   T_('NhatKyNhac').all().forEach(function (r) { sent[r.key + '|' + r.kenh] = true; });
   var items = [];
   T_('HoSo').all().forEach(function (d) {
-    if (d.hieu_luc !== CURRENT || !d.ngay_het_han || !ships[d.ma_tau]) return;
+    if (!isLive_(d) || !d.ngay_het_han || !ships[d.ma_tau]) return;
     var t = types[d.ma_loai] || { ten_loai: d.ma_loai };
     var moc = t.moc_nhac ? String(t.moc_nhac).split(',').map(Number).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; }) : defMoc;
     var days = daysBetween_(today, d.ngay_het_han);

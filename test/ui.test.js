@@ -152,7 +152,7 @@ test('luồng quản trị đầy đủ', async () => {
   await page.click('[data-a=close]');
 
   // gia hạn
-  await page.click('[data-renew]');
+  await page.click('.doc [data-renew]');
   await page.waitForSelector('#dSo');
   await page.fill('#dSo', 'ĐK-2027/005'); await page.fill('#dCap', '2026-12-10'); await page.dispatchEvent('#dCap', 'change');
   assert.equal(await page.inputValue('#dHet'), '2027-12-10');

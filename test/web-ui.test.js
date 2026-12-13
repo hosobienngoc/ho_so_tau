@@ -210,3 +210,36 @@ test('GitHub Pages trên điện thoại: chụp ảnh bằng máy ảnh, chọn
   await ctx.close();
   assert.deepEqual(errors, []);
 });
+
+test('GitHub Pages: "+ Bản mới" giữ bản cũ hiện bên dưới, trang công khai chỉ hiện bản mới nhất', async () => {
+  const { ctx, p } = await newPage({ viewport: { width: 1280, height: 900 } });
+  await p.goto(srv.webUrl + '?tau=BN-01');
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForSelector('.ship-head');
+  const grp = p.locator('.card', { has: p.locator('.group-h h3', { hasText: /^Đăng kiểm$/ }) });
+  await grp.locator('.group-h [data-renew]').click();
+  await p.waitForSelector('#dSo');
+  assert.match(await p.textContent('.modal-h h2'), /Gia hạn Đăng kiểm/);
+  await p.fill('#dSo', 'ĐK-2027'); await p.fill('#dCap', '2026-12-10'); await p.dispatchEvent('#dCap', 'change');
+  assert.ok(await p.isChecked('#dPub'), 'giữ lựa chọn công khai của bản cũ');
+  await p.setInputFiles('#dFiles', [path.join(FX, 'dangkiem.jpg')]);
+  await p.waitForSelector('#flist .fitem');
+  await p.click('#dSave');
+  await p.locator('.toast', { hasText: /Đã lưu bản gia hạn/ }).waitFor();
+  await p.waitForSelector('details.hist[open]');
+  assert.match(await grp.locator('.doc').first().textContent(), /ĐK-2027/);
+  assert.match(await grp.locator('details.hist').textContent(), /ĐK-118/);
+  // bản cũ vẫn xem được file
+  await grp.locator('details.hist .fbtn').first().click();
+  await p.waitForSelector('.viewer-b canvas');
+  await p.click('[data-a=close]');
+  await shot('w08-lich-su-phien-ban', p);
+  const pubUrl = await p.inputValue('#pubUrl');
+  await p.goto(pubUrl);
+  await p.waitForSelector('.pub-list .card');
+  const txt = await p.textContent('.pub-list');
+  assert.match(txt, /ĐK-2027/);
+  assert.ok(!/ĐK-118/.test(txt), 'trang công khai không hiện bản cũ');
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});

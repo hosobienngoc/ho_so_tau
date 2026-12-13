@@ -175,8 +175,12 @@ test('gia hạn: bản cũ thành lịch sử, file cũ vào _LuuTru; xóa mềm
   assert.match(env.api(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'BAO_HIEM', thay_the_id: old.id, ngay_het_han: '2028-01-01', uploads: [{ name: 'b.png', mime: 'image/png', data: PNG }] }).error, /không hợp lệ/);
   env.ok(admin, 'deleteDoc', { id: renew.id });
   const g2 = env.ok(admin, 'getShip', { ma_tau: 'A' }).groups.find((x) => x.ma_loai === 'BAO_HIEM');
-  assert.equal(g2.current.length, 0);
-  assert.equal(g2.status, 'missing');
+  // xóa bản mới nhất -> bản trước đó trở lại hiện hành; xóa tiếp thì mới thành thiếu giấy
+  assert.deepEqual(g2.current.map((x) => x.id), [old.id]);
+  env.ok(admin, 'deleteDoc', { id: old.id });
+  const g3 = env.ok(admin, 'getShip', { ma_tau: 'A' }).groups.find((x) => x.ma_loai === 'BAO_HIEM');
+  assert.equal(g3.current.length, 0);
+  assert.equal(g3.status, 'missing');
 });
 
 test('tổng quan: đếm hết hạn, sắp hết hạn, thiếu giấy bắt buộc', () => {
@@ -474,4 +478,55 @@ test('địa chỉ giao diện GitHub Pages dùng cho mã QR, email nhắc; ki�
   const mail = env.state.sent.find((m) => /hosobienngoc\.github\.io/.test(m.htmlBody));
   assert.ok(mail, 'email có link GitHub Pages');
   assert.match(mail.htmlBody, /ho_so_tau\/\?tau=T1/);
+});
+
+test('mỗi loại giấy chỉ một bản hiện hành: bản mới thay bản cũ, bản cũ giữ file và hiện bên dưới; công khai chỉ bản mới', () => {
+  const { env, admin } = bootstrap();
+  env.ok(admin, 'saveShip', { isNew: true, ma_tau: 'V1', ten_tau: 'Tàu V1', cong_khai: true });
+  const ship = () => env.ok(admin, 'getShip', { ma_tau: 'V1' });
+  const grp = (code) => ship().groups.find((g) => g.ma_loai === code);
+  const up = (n) => [{ name: n + '.png', mime: 'image/png', data: PNG }];
+  // bản 2025 (công khai)
+  const a = env.ok(admin, 'saveDoc', { ma_tau: 'V1', ma_loai: 'DANG_KIEM', so_hieu: 'DK-2025', ngay_cap: '2025-01-05', ngay_het_han: '2026-01-05', cong_khai: true, uploads: up('a') });
+  // bấm "+ Thêm" lần nữa (không qua Gia hạn) với bản mới hơn: tự thay bản cũ
+  const b = env.ok(admin, 'saveDoc', { ma_tau: 'V1', ma_loai: 'DANG_KIEM', so_hieu: 'DK-2026', ngay_cap: '2026-01-04', ngay_het_han: '2027-01-04', cong_khai: true, uploads: up('b') });
+  let g = grp('DANG_KIEM');
+  assert.deepEqual(g.current.map((x) => x.so_hieu), ['DK-2026']);
+  assert.deepEqual(g.history.map((x) => x.so_hieu), ['DK-2025']);
+  assert.equal(g.history[0].files.length, 1, 'file scan cũ vẫn còn');
+  assert.ok(env.ok(admin, 'getFile', { fileId: g.history[0].files[0].id }).data, 'vẫn mở được file bản cũ');
+  // tải lên một bản cũ hơn (scan lưu trữ): vào thẳng lịch sử, không đè bản mới
+  env.ok(admin, 'saveDoc', { ma_tau: 'V1', ma_loai: 'DANG_KIEM', so_hieu: 'DK-2024', ngay_cap: '2024-01-03', ngay_het_han: '2025-01-03', cong_khai: true, uploads: up('c') });
+  g = grp('DANG_KIEM');
+  assert.deepEqual(g.current.map((x) => x.so_hieu), ['DK-2026']);
+  assert.deepEqual(g.history.map((x) => x.so_hieu), ['DK-2025', 'DK-2024'], 'lịch sử mới trước, cũ sau');
+  // trang công khai: chỉ bản mới nhất, file bản cũ không mở được qua link công khai
+  const tok = ship().ship.public_token;
+  const pub = env.ok(null, 'publicShip', { token: tok });
+  assert.deepEqual(pub.docs.map((x) => x.so_hieu), ['DK-2026']);
+  assert.equal(env.api(null, 'publicFile', { token: tok, fileId: g.history[0].files[0].id }).code, 'NOT_FOUND');
+  // tổng quan / nhắc hạn chỉ tính bản mới nhất (bản 2025 đã hết hạn không làm tàu "hết hạn")
+  const dash = env.ok(admin, 'dashboard');
+  assert.equal(JSON.stringify(dash).includes('DK-2025'), false);
+  // xóa nhầm bản mới nhất: bản trước trở lại hiện hành
+  env.ok(admin, 'deleteDoc', { id: b.id });
+  g = grp('DANG_KIEM');
+  assert.deepEqual(g.current.map((x) => x.so_hieu), ['DK-2025']);
+  assert.equal(a.id, g.current[0].id);
+});
+
+test('dữ liệu cũ có 2 bản hiện hành cùng loại: chỉ bản mới nhất được dùng, bản kia hiện trong lịch sử', () => {
+  const { env, admin } = bootstrap();
+  env.ok(admin, 'saveShip', { isNew: true, ma_tau: 'V2', ten_tau: 'Tàu V2', cong_khai: true });
+  env.ok(admin, 'saveDoc', { ma_tau: 'V2', ma_loai: 'BAO_HIEM', so_hieu: 'BH1', ngay_cap: '2025-03-01', ngay_het_han: '2026-03-01', cong_khai: true, uploads: [{ name: 'a.png', mime: 'image/png', data: PNG }] });
+  // giả lập dữ liệu nhập trước bản sửa: thêm thẳng một dòng hiện hành thứ hai vào Sheet
+  const sh = env.sheet('HoSo');
+  const head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  const row = head.map((h) => ({ id: 'HSOLD2', ma_tau: 'V2', ma_loai: 'BAO_HIEM', so_hieu: 'BH2', ngay_cap: '2026-02-20', ngay_het_han: '2027-02-20', files: '[]', cong_khai: 'TRUE', hieu_luc: 'Hiện hành', tao_luc: '2026-02-20T08:00:00' }[h] || ''));
+  sh.getRange(sh.getLastRow() + 1, 1, 1, head.length).setValues([row]);
+  const g = env.ok(admin, 'getShip', { ma_tau: 'V2' }).groups.find((x) => x.ma_loai === 'BAO_HIEM');
+  assert.deepEqual(g.current.map((x) => x.so_hieu), ['BH2']);
+  assert.deepEqual(g.history.map((x) => x.so_hieu), ['BH1']);
+  const tok = env.ok(admin, 'getShip', { ma_tau: 'V2' }).ship.public_token;
+  assert.deepEqual(env.ok(null, 'publicShip', { token: tok }).docs.map((x) => x.so_hieu), ['BH2']);
 });
