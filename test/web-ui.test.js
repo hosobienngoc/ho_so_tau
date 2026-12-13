@@ -1,0 +1,152 @@
+// Kiểm thử đầu-cuối chế độ GitHub Pages: trang web tĩnh gọi API Apps Script (doPost) ở một địa chỉ khác.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+const fs = require('fs');
+const { chromium } = require('playwright');
+const { start } = require('./webserver');
+
+const SHOTS = path.join(__dirname, '..', 'screenshots');
+fs.mkdirSync(SHOTS, { recursive: true });
+const FX = path.join(__dirname, 'fixtures');
+let srv, browser, errors = [], external = [];
+
+test.before(async () => {
+  srv = await start(8770, 8771);
+  browser = await chromium.launch();
+});
+test.after(async () => { await browser.close(); srv.close(); });
+
+async function newPage(opts) {
+  const ctx = await browser.newContext(opts);
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  p.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  p.on('request', (r) => { if (!r.url().startsWith('http://localhost') && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) external.push(r.url()); });
+  return { ctx, p };
+}
+const shot = (name, p) => p.screenshot({ path: path.join(SHOTS, name + '.png'), fullPage: true });
+
+test('GitHub Pages: đăng nhập, thêm tàu, hồ sơ, xem PDF, trang công khai', async () => {
+  const { ctx, p } = await newPage({ viewport: { width: 1280, height: 860 }, acceptDownloads: true });
+  await p.goto(srv.webUrl);
+  assert.equal(await p.title(), 'Hồ sơ tàu Biển Ngọc');
+  // biểu tượng màn hình chính
+  for (const sel of ['link[rel=apple-touch-icon]', 'link[rel=manifest]', 'link[rel=icon]']) {
+    const href = await p.$eval(sel, (l) => l.href);
+    const r = await p.request.get(href);
+    assert.equal(r.status(), 200, sel);
+  }
+  await p.waitForSelector('#loginF');
+  await shot('w01-dang-nhap', p);
+  await p.fill('#lu', 'admin'); await p.fill('#lp', 'sai'); await p.click('#lb');
+  await p.waitForSelector('.err');
+  assert.match(await p.textContent('.err'), /Sai tên đăng nhập/);
+  await p.fill('#lu', 'admin'); await p.fill('#lp', 'admin'); await p.click('#lb');
+  await p.waitForSelector('#pwF');
+  await p.fill('#po', 'admin'); await p.fill('#pn', '2468'); await p.fill('#pn2', '2468');
+  await p.click('#pwB');
+  await p.waitForSelector('.stats');
+
+  // thêm tàu, bật công khai
+  await p.click('.nav button[data-v=ships]');
+  await p.click('#addShip');
+  await p.fill('#sMa', 'BN-01'); await p.fill('#sTen', 'Biển Ngọc 01'); await p.fill('#sDk', 'QN-6789');
+  await p.check('#sPub');
+  await p.click('#sS');
+  await p.waitForSelector('.ship-head');
+
+  // hồ sơ có ảnh + PDF, công khai
+  await p.click('[data-add=DANG_KIEM]');
+  await p.fill('#dSo', 'ĐK-118'); await p.fill('#dCap', '2026-01-10'); await p.dispatchEvent('#dCap', 'change');
+  await p.setInputFiles('#dFiles', [path.join(FX, 'dangkiem.jpg'), path.join(FX, 'baohiem.pdf')]);
+  await p.waitForFunction(() => document.querySelectorAll('#flist .fitem').length === 2);
+  await p.check('#dPub');
+  await p.click('#dSave');
+  await p.locator('.toast', { hasText: /Đã lưu hồ sơ/ }).waitFor();
+  await p.waitForSelector('.doc');
+  await shot('w02-chi-tiet-tau', p);
+  const stored = Object.values(srv.env.files).filter((f) => /DANG_KIEM/.test(f.name));
+  assert.equal(stored.length, 2, 'ảnh và PDF đã lưu vào Drive (giả lập)');
+
+  // xem ảnh rồi PDF (pdf.js tải từ chính trang web, không qua CDN)
+  await p.locator('.doc .fbtn').first().click();
+  await p.waitForSelector('.viewer-b canvas.pic, .viewer-b img');
+  await p.click('[data-a=next]');
+  await p.waitForSelector('.viewer-b canvas.pdfpage', { timeout: 30000 });
+  await shot('w03-xem-pdf', p);
+  await p.click('[data-a=close]');
+
+  // link công khai và QR trỏ về GitHub Pages
+  const pubUrl = await p.inputValue('#pubUrl');
+  assert.ok(pubUrl.startsWith(srv.webUrl + '?p='), pubUrl);
+  const dl = p.waitForEvent('download');
+  await p.click('#qrDl');
+  assert.match((await dl).suggestedFilename(), /^QR_BN-01\.png$/);
+
+  // Quản trị > Cấu hình
+  await p.click('.nav button[data-v=admin]');
+  await p.click('.tabs button[data-t=config]');
+  await p.waitForSelector('#ikCard');
+  assert.match(await p.textContent('.kv'), /TEST\/exec/);
+  await ctx.close();
+
+  // trang công khai trên điện thoại, không cần đăng nhập
+  const m = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await m.p.goto(pubUrl);
+  await m.p.waitForSelector('.pub-list .card');
+  assert.match(await m.p.textContent('.pub-ship h1'), /Biển Ngọc 01/);
+  await m.p.locator('.pub-list .fbtn').nth(1).click();
+  await m.p.waitForSelector('.viewer-b canvas.pdfpage', { timeout: 30000 });
+  await shot('w04-cong-khai-dien-thoai', m.p);
+  await m.p.goto(srv.webUrl + '?p=khongtontaikhongtontai');
+  await m.p.waitForSelector('.pub-ship h1');
+  assert.match(await m.p.textContent('.pub-ship'), /không tồn tại/);
+  await m.ctx.close();
+
+  assert.deepEqual(errors, []);
+  assert.deepEqual(external, [], 'không gọi dịch vụ ngoài (CDN…)');
+  assert.ok(!srv.methods.some((x) => x.startsWith('OPTIONS')), 'không có CORS preflight: ' + srv.methods.join(','));
+});
+
+test('GitHub Pages: điện thoại, ghi nhớ đăng nhập, mở thẳng tàu từ email (?tau=)', async () => {
+  const { ctx, p } = await newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await p.goto(srv.webUrl + '?tau=BN-01');
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForSelector('.ship-head');
+  assert.match(await p.textContent('.ship-head h1'), /Biển Ngọc 01/);
+  await shot('w05-dien-thoai-chi-tiet', p);
+  await p.goto(srv.webUrl);
+  await p.waitForSelector('.stats');
+  await shot('w06-dien-thoai-tong-quan', p);
+  await p.click('#meBtn'); await p.click('#mePop [data-act=logout]');
+  await p.waitForSelector('#loginF');
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
+test('GitHub Pages: báo rõ khi mất kết nối máy chủ và khi chưa điền apiUrl', async () => {
+  const { ctx, p } = await newPage();
+  await p.route('**/macros/s/TEST/exec', (r) => r.abort('internetdisconnected'));
+  await p.goto(srv.webUrl);
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForSelector('.err');
+  assert.match(await p.textContent('.err'), /Không kết nối được máy chủ/);
+  await p.unroute('**/macros/s/TEST/exec');
+  // Apps Script chưa cập nhật (chưa có doPost): Google trả trang HTML
+  await p.route('**/macros/s/TEST/exec', (r) => r.fulfill({ status: 200, contentType: 'text/html', headers: { 'access-control-allow-origin': '*' }, body: '<html><body>Script function not found: doPost</body></html>' }));
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForFunction(() => /doPost/.test((document.querySelector('.err') || {}).textContent || ''));
+  assert.match(await p.textContent('.err'), /thiếu doPost/);
+  await ctx.close();
+  errors = errors.filter((e) => !/Failed to load resource/.test(e));
+  const s2 = await start(8772, 8773, { noApi: true });
+  try {
+    const q = await newPage();
+    await q.p.goto(s2.webUrl);
+    await q.p.waitForSelector('h1');
+    assert.match(await q.p.textContent('h1'), /Chưa nối với máy chủ/);
+    await q.ctx.close();
+  } finally { s2.close(); }
+  assert.deepEqual(errors, []);
+});

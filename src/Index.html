@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--WEB_HEAD-->
+<!--DEV_SHIM-->
+<style>
+:root{
+  --brand:#8B1E2E;--brand-d:#6C1522;--brand-l:#F6ECEE;--brand-ll:#FBF6F7;
+  --ink:#231F20;--ink2:#5F5557;--line:#E8DDDF;--bg:#FAF7F7;--card:#fff;
+  --red:#B3261E;--red-l:#FCE8E6;--amber:#9A5B00;--amber-l:#FFF2DC;--green:#2E7D32;--green-l:#E7F4E8;--violet:#6A3FA0;--violet-l:#F1EAFB;--gray-l:#F1EFEF;
+  --r:10px;--sh:0 1px 2px rgba(60,20,30,.06),0 2px 10px rgba(60,20,30,.05);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+a{color:var(--brand)}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.hidden{display:none!important}
+.muted{color:var(--ink2)}
+.small{font-size:12.5px}
+.nowrap{white-space:nowrap}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.grid{display:grid;gap:14px}
+/* header */
+.top{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line)}
+.top-in{max-width:1180px;margin:0 auto;display:flex;align-items:center;gap:18px;padding:8px 18px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--brand);cursor:pointer;background:none;border:0;padding:0;text-align:left}
+.brand svg{height:40px;width:40px;display:block}
+.brand b{display:block;font-family:Georgia,"Times New Roman",serif;letter-spacing:2px;font-size:16px;line-height:1.1}
+.brand span{display:block;font-size:11.5px;letter-spacing:1px;color:var(--ink2);text-transform:uppercase}
+.nav{display:flex;gap:4px}
+.nav button{background:none;border:0;padding:9px 14px;border-radius:8px;color:var(--ink2);font-weight:600}
+.nav button:hover{background:var(--brand-ll);color:var(--brand)}
+.nav button.on{background:var(--brand-l);color:var(--brand)}
+.who{display:flex;align-items:center;gap:10px}
+.avatar{width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.menu{position:relative}
+.menu-pop{position:absolute;right:0;top:42px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh);min-width:210px;padding:6px;z-index:30}
+.menu-pop button{display:block;width:100%;text-align:left;background:none;border:0;padding:9px 12px;border-radius:6px}
+.menu-pop button:hover{background:var(--brand-ll)}
+main{max-width:1180px;margin:0 auto;padding:22px 18px 80px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:0}
+h3{font-size:15px;margin:0}
+.page-head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
+.card-b{padding:16px 18px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.stat{padding:16px 18px;border-radius:var(--r);background:#fff;border:1px solid var(--line);box-shadow:var(--sh);cursor:pointer;text-align:left}
+.stat .n{font-size:30px;font-weight:800;line-height:1.1}
+.stat .l{color:var(--ink2);font-weight:600;margin-top:4px}
+.stat.red .n{color:var(--red)}.stat.amber .n{color:var(--amber)}.stat.violet .n{color:var(--violet)}.stat.green .n{color:var(--green)}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;font-weight:600;text-decoration:none;white-space:nowrap}
+.btn:hover{border-color:var(--brand);color:var(--brand)}
+.btn.pri{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.pri:hover{background:var(--brand-d);color:#fff}
+.btn.ghost{border-color:transparent;background:transparent}
+.btn.ghost:hover{background:var(--brand-ll)}
+.btn.danger{color:var(--red)}
+.btn.danger:hover{border-color:var(--red)}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn[disabled]{opacity:.55;pointer-events:none}
+/* chips */
+.chip{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12.5px;font-weight:700;white-space:nowrap}
+.chip.expired{background:var(--red-l);color:var(--red)}
+.chip.soon{background:var(--amber-l);color:var(--amber)}
+.chip.ok{background:var(--green-l);color:var(--green)}
+.chip.missing{background:var(--violet-l);color:var(--violet)}
+.chip.none,.chip.gray{background:var(--gray-l);color:var(--ink2)}
+.chip.pub{background:#E6F0FB;color:#1F5FA8}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.dot.expired{background:var(--red)}.dot.soon{background:var(--amber)}.dot.ok{background:var(--green)}.dot.missing{background:var(--violet)}
+/* tables */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{text-align:left;font-size:12.5px;color:var(--ink2);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--brand-ll)}
+.tbl td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl tr.click{cursor:pointer}
+.tbl tr.click:hover td{background:var(--brand-ll)}
+.tbl-wrap{overflow:auto}
+/* ships */
+.ships{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.ship{padding:16px;cursor:pointer;border-left:4px solid var(--line);transition:transform .08s}
+.ship:hover{transform:translateY(-1px);border-color:var(--brand)}
+.ship.expired{border-left-color:var(--red)}.ship.soon{border-left-color:var(--amber)}.ship.missing{border-left-color:var(--violet)}.ship.ok{border-left-color:var(--green)}
+.ship .nm{font-weight:800;font-size:16px}
+.ship .counts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.filters .chipbtn{border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;font-weight:600;color:var(--ink2)}
+.filters .chipbtn.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.search{border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-width:240px;background:#fff}
+/* ship detail */
+.ship-head{padding:18px 20px;display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}
+.kv dt{color:var(--ink2)}.kv dd{margin:0;font-weight:600}
+.groups{display:grid;gap:14px;margin-top:16px}
+.group-h{display:flex;align-items:center;gap:10px;padding:12px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.doc{padding:14px 18px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:10px}
+.doc:last-child{border-bottom:0}
+.doc .meta{display:flex;gap:18px;flex-wrap:wrap;font-size:13.5px;margin-top:4px}
+.doc .meta span b{font-weight:600}
+.files{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.fbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--brand-ll);padding:5px 10px;border-radius:7px;font-size:12.5px;color:var(--ink)}
+.fbtn:hover{border-color:var(--brand)}
+.empty{padding:16px 18px;color:var(--ink2)}
+.hist{padding:8px 18px 14px;background:#FCFAFA}
+.hist summary{cursor:pointer;color:var(--ink2);font-weight:600;padding:6px 0}
+.pubbox{background:var(--brand-ll);border:1px dashed #D9B9BF;border-radius:10px;padding:12px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.pubbox input{flex:1;min-width:220px;border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:#fff;font-size:12.5px}
+.qr{background:#fff;padding:6px;border-radius:8px;border:1px solid var(--line)}
+.qr svg{display:block;width:120px;height:120px}
+/* forms & modal */
+.modal-bg{position:fixed;inset:0;background:rgba(35,20,25,.45);display:flex;align-items:flex-start;justify-content:center;padding:40px 14px;z-index:50;overflow:auto}
+.modal{background:#fff;border-radius:14px;width:100%;max-width:620px;box-shadow:0 20px 60px rgba(40,10,20,.3)}
+.modal.wide{max-width:960px}
+.modal-h{display:flex;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line)}
+.modal-h h2{flex:1}
+.modal-b{padding:18px 20px}
+.modal-f{display:flex;gap:10px;justify-content:flex-end;padding:14px 20px;border-top:1px solid var(--line);background:#FCFAFA;border-radius:0 0 14px 14px}
+.x{background:none;border:0;font-size:22px;line-height:1;color:var(--ink2);padding:4px 8px;border-radius:6px}
+.x:hover{background:var(--gray-l)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.form .full{grid-column:1/-1}
+.fld label{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
+.fld .hint{font-size:12px;color:var(--ink2);margin-top:3px}
+.fld input[type=text],.fld input[type=password],.fld input[type=date],.fld input[type=email],.fld input[type=tel],.fld input[type=number],.fld select,.fld textarea{width:100%;border:1px solid #DCCFD2;border-radius:8px;padding:9px 11px;background:#fff}
+.fld textarea{min-height:70px;resize:vertical}
+.fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid rgba(139,30,46,.25);border-color:var(--brand)}
+.check{display:flex;align-items:center;gap:8px;font-weight:600}
+.check input{width:17px;height:17px;accent-color:var(--brand)}
+.drop{border:2px dashed #DCCFD2;border-radius:10px;padding:16px;text-align:center;color:var(--ink2);cursor:pointer;background:var(--brand-ll)}
+.drop:hover,.drop.over{border-color:var(--brand);color:var(--brand)}
+.flist{display:grid;gap:6px;margin-top:10px}
+.fitem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.fitem canvas.thumb{width:40px;height:40px;border-radius:5px;display:block}
+.fitem .ficon{overflow:hidden}
+.fitem .ficon{width:40px;height:40px;border-radius:5px;background:var(--brand-l);color:var(--brand);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px}
+.fitem.removed{opacity:.45;text-decoration:line-through}
+.err{background:var(--red-l);color:var(--red);padding:9px 12px;border-radius:8px;font-weight:600;margin-bottom:12px}
+.shiplist{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+/* viewer */
+.viewer{position:fixed;inset:0;background:rgba(20,12,15,.92);z-index:60;display:flex;flex-direction:column}
+.viewer-h{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#fff}
+.viewer-h .t{flex:1;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.viewer-h .btn{background:rgba(255,255,255,.12);border-color:transparent;color:#fff}
+.viewer-b{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:0 10px 10px}
+.viewer-b img,.viewer-b canvas.pic{max-width:100%;max-height:100%;object-fit:contain;background:#fff}
+.viewer-b{position:relative}
+.viewer-b .pdfpages{width:100%;height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding-bottom:20px}
+.viewer-b canvas.pdfpage{background:#fff;box-shadow:0 2px 12px rgba(0,0,0,.4);max-width:100%;height:auto}
+.viewer-b iframe{width:100%;height:100%;border:0;background:#fff;border-radius:4px}
+/* login */
+.login-wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:linear-gradient(160deg,#fff 0%,var(--brand-l) 100%)}
+.login{width:100%;max-width:380px;padding:30px 28px}
+.logo-big svg{display:block;width:190px;height:auto;margin:0 auto 18px}
+.login h1{text-align:center;font-size:18px;color:var(--brand);margin-bottom:18px}
+.login .btn{width:100%;justify-content:center;padding:11px}
+/* toasts & loading */
+.toasts{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:80;display:grid;gap:8px}
+.toast{background:#2B2224;color:#fff;padding:10px 16px;border-radius:9px;box-shadow:var(--sh);font-weight:600;max-width:90vw}
+.toast.err{background:var(--red)}
+.loading{display:flex;align-items:center;gap:10px;color:var(--ink2);padding:40px 0;justify-content:center}
+.spin{width:22px;height:22px;border:3px solid var(--brand-l);border-top-color:var(--brand);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow:auto}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.tabs button.on{color:var(--brand);border-bottom-color:var(--brand)}
+/* lịch */
+.cal-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cal-nav{display:flex;align-items:center;gap:6px}
+.cal-title{min-width:130px;text-align:center}
+.cal-legend{display:flex;gap:16px;flex-wrap:wrap;align-items:center;padding:0 18px 10px}
+.cal-legend .dot{margin-right:4px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--line)}
+.cal-w{padding:8px 10px;font-size:12px;font-weight:700;color:var(--ink2);background:var(--brand-ll);border-bottom:1px solid var(--line)}
+.cal-c{min-height:92px;padding:6px 7px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;min-width:0}
+.cal-c:nth-child(7n){border-right:0}
+.cal-c.out{background:#FBF9F9}
+.cal-c.past .cal-n{color:#B9AEB0}
+.cal-c.has{cursor:pointer}
+.cal-c.has:hover{background:var(--brand-ll)}
+.cal-c.sel{background:var(--brand-l);box-shadow:inset 0 0 0 2px var(--brand)}
+.cal-c.today .cal-n>b,.cal-c.today .cal-n{color:var(--brand);font-weight:800}
+.cal-c.today{background:#FFF8F9}
+.cal-n{font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.cal-cnt{font-size:11px;font-weight:800;color:#fff;border-radius:99px;padding:0 6px;line-height:17px}
+.cal-cnt.expired{background:var(--red)}.cal-cnt.soon{background:var(--amber)}.cal-cnt.ok{background:var(--green)}
+.cal-ev{font-size:11.5px;font-weight:600;border-radius:4px;padding:1px 5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid}
+.cal-ev.expired{background:var(--red-l);color:var(--red)}
+.cal-ev.soon{background:var(--amber-l);color:var(--amber)}
+.cal-ev.ok{background:var(--green-l);color:var(--green)}
+.cal-more{font-size:11px;color:var(--ink2);margin-top:2px}
+.cal-list{border-top:1px solid var(--line)}
+/* public */
+.pub-head{background:#fff;border-bottom:1px solid var(--line);padding:18px;text-align:center}
+.pub-head svg{height:70px;width:auto}
+.pub-ship{text-align:center;padding:22px 16px 8px}
+.pub-ship h1{font-size:24px;color:var(--brand)}
+.pub-list{max-width:760px;margin:0 auto;padding:10px 16px 50px;display:grid;gap:12px}
+.foot{text-align:center;color:var(--ink2);font-size:12px;padding:20px}
+@media (max-width:820px){
+  .stats{grid-template-columns:1fr 1fr}
+  .top-in{gap:10px;padding:8px 12px}
+  .brand span{display:none}
+  .nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);justify-content:space-around;padding:6px;z-index:25}
+  .nav button{flex:1;padding:8px 4px;font-size:13px}
+  .who .name{display:none}
+  .form{grid-template-columns:1fr}
+  .doc{grid-template-columns:1fr}
+  main{padding:16px 12px 90px}
+  .shiplist{grid-template-columns:1fr}
+  .cal-head .spacer{display:none}
+  .cal-nav{width:100%}
+  .cal-title{flex:1;min-width:0}
+  .cal-c{min-height:52px;padding:4px}
+  .cal-ev,.cal-more{display:none}
+  .cal-n{flex-direction:column;gap:2px;align-items:flex-start}
+  .search{min-width:0;flex:1}
+}
+@media print{.top,.nav,.btn{display:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toasts" id="toasts"></div>
+<script>
+/* QR code generator (Kazuhiko Arase, MIT) */
+{{QRLIB}}
+</script>
+<script>
+var BOOT = /*BOOT*/<?!= boot ?>/*END_BOOT*/;
+var LOGO = '{{LOGO_SVG}}';
+var SAIL = '{{SAIL_SVG}}';
+</script>
+<script>
+(function () {
+'use strict';
+
+/* ---------------- tiện ích ---------------- */
+var $ = function (s, el) { return (el || document).querySelector(s); };
+var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+function esc(s) { return String(s === null || s === undefined ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function vn(ymd) { if (!ymd) return '—'; var p = String(ymd).slice(0, 10).split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ymd; }
+function vnTime(iso) { if (!iso) return '—'; return vn(iso.slice(0, 10)) + ' ' + iso.slice(11, 16); }
+function addMonths(ymd, m) {
+  var p = ymd.split('-').map(Number); var d = new Date(Date.UTC(p[0], p[1] - 1 + m, p[2]));
+  if (d.getUTCDate() !== p[2]) d = new Date(Date.UTC(p[0], p[1] + m, 0));
+  return d.toISOString().slice(0, 10);
+}
+function fsize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+var ST_LABEL = { expired: 'Hết hạn', soon: 'Sắp hết hạn', ok: 'Còn hạn', missing: 'Thiếu giấy', none: 'Chưa có' };
+function chip(code, label) { return '<span class="chip ' + esc(code) + '">' + esc(label || ST_LABEL[code] || code) + '</span>'; }
+function toast(msg, isErr) {
+  var t = document.createElement('div'); t.className = 'toast' + (isErr ? ' err' : ''); t.textContent = msg;
+  var box = $('#toasts'); box.appendChild(t);
+  while (box.children.length > 3) box.removeChild(box.firstChild);
+  setTimeout(function () { t.remove(); }, isErr ? 6000 : 3200);
+}
+function loading(msg) { return '<div class="loading"><div class="spin"></div>' + esc(msg || 'Đang tải…') + '</div>'; }
+function storage() { try { return localStorage; } catch (e) { return null; } }
+function sstorage() { try { return sessionStorage; } catch (e) { return null; } }
+
+/* ---------------- gọi server ---------------- */
+var S = { token: null, user: null, view: 'dash', types: null, adminTab: 'users' };
+
+/* Hai cách gọi máy chủ: trên GitHub Pages dùng fetch tới API Apps Script (doPost);
+ * khi mở trực tiếp link Apps Script thì dùng google.script.run như trước. */
+function rawCall(action, payload) {
+  if (BOOT.apiUrl) {
+    return fetch(BOOT.apiUrl, {
+      method: 'POST', redirect: 'follow', credentials: 'omit',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ token: S.token, action: action, payload: payload || {} })
+    }).then(function (res) {
+      return res.text().then(function (t) {
+        if (!res.ok) throw new Error('máy chủ trả mã ' + res.status);
+        if (/doPost/.test(t) && t.charAt(0) !== '{') throw new Error('Apps Script chưa có bản mới (thiếu doPost). Hãy cập nhật code Apps Script.');
+        return t;
+      });
+    }, function (e) { throw new Error((navigator.onLine === false ? 'thiết bị đang mất mạng' : (e && e.message) || 'lỗi mạng')); })
+      .catch(function (e) { throw { error: 'Không kết nối được máy chủ: ' + e.message }; });
+  }
+  return new Promise(function (resolve, reject) {
+    google.script.run
+      .withSuccessHandler(resolve)
+      .withFailureHandler(function (e) { reject({ error: 'Không kết nối được máy chủ: ' + (e && e.message ? e.message : e) }); })
+      .api(S.token, action, JSON.stringify(payload || {}));
+  });
+}
+function call(action, payload) {
+  return rawCall(action, payload).then(function (raw) {
+    var r; try { r = JSON.parse(raw); } catch (e) { throw { error: 'Phản hồi không hợp lệ từ máy chủ.' }; }
+    if (r.ok) return r.data;
+    if (r.code === 'AUTH' && action !== 'login') { clearToken(); renderLogin(r.error); }
+    else if (r.code === 'MUST_CHANGE') { renderForceChange(); }
+    throw r;
+  });
+}
+function errMsg(e) { return (e && (e.error || e.message)) || 'Đã có lỗi xảy ra.'; }
+
+function saveToken(t, remember) {
+  S.token = t;
+  var a = storage(), b = sstorage();
+  if (remember && a) a.setItem('hst', t); else if (b) b.setItem('hst', t);
+}
+function loadToken() { var a = storage(), b = sstorage(); return (a && a.getItem('hst')) || (b && b.getItem('hst')) || null; }
+function clearToken() { S.token = null; S.user = null; var a = storage(), b = sstorage(); if (a) a.removeItem('hst'); if (b) b.removeItem('hst'); }
+
+/* ---------------- khung ứng dụng ---------------- */
+function shell() {
+  var u = S.user;
+  var isAdmin = u.vai_tro === 'admin';
+  $('#app').innerHTML =
+    '<header class="top"><div class="top-in">' +
+    '<button class="brand" id="brand" title="Tổng quan">' + SAIL + '<div><b>BIEN NGOC</b><span>Hồ sơ tàu</span></div></button>' +
+    '<nav class="nav">' +
+    '<button data-v="dash">Tổng quan</button><button data-v="ships">Tàu</button>' +
+    (isAdmin ? '<button data-v="admin">Quản trị</button>' : '') +
+    '</nav><div class="spacer"></div>' +
+    '<div class="who menu"><span class="name"><b>' + esc(u.ho_ten) + '</b><br><span class="muted small">' + esc(u.vai_tro_ten) + '</span></span>' +
+    '<button class="avatar" id="meBtn" title="Tài khoản">' + esc((u.ho_ten || u.username).trim().charAt(0).toUpperCase()) + '</button>' +
+    '<div class="menu-pop hidden" id="mePop"><div class="small muted" style="padding:6px 12px">' + esc(u.username) + '</div>' +
+    '<button data-act="pw">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></div>' +
+    '</div></header><main id="main"></main>';
+  $$('.nav button').forEach(function (b) { b.onclick = function () { go(b.dataset.v); }; });
+  $('#brand').onclick = function () { go('dash'); };
+  $('#meBtn').onclick = function (e) { e.stopPropagation(); $('#mePop').classList.toggle('hidden'); };
+  document.addEventListener('click', function () { var p = $('#mePop'); if (p) p.classList.add('hidden'); });
+  $('#mePop [data-act=pw]').onclick = function () { changePwModal(false); };
+  $('#mePop [data-act=logout]').onclick = logout;
+}
+
+function go(view, arg) {
+  S.view = view;
+  $$('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === view || (view === 'ship' && b.dataset.v === 'ships')); });
+  window.scrollTo(0, 0);
+  if (view === 'dash') return viewDash();
+  if (view === 'ships') return viewShips();
+  if (view === 'ship') return viewShip(arg);
+  if (view === 'admin') return viewAdmin(arg);
+}
+
+function logout() {
+  call('logout', {}).catch(function () {});
+  clearToken(); renderLogin();
+}
+
+/* ---------------- đăng nhập ---------------- */
+function renderLogin(msg) {
+  $('#app').innerHTML =
+    '<div class="login-wrap"><form class="card login" id="loginF" autocomplete="on">' +
+    '<div class="logo-big">' + LOGO + '</div><h1>' + esc(BOOT.name || 'Hồ sơ tàu') + '</h1>' +
+    (msg ? '<div class="err">' + esc(msg) + '</div>' : '') +
+    '<div class="fld" style="margin-bottom:12px"><label for="lu">Tên đăng nhập</label><input type="text" id="lu" name="username" autocomplete="username" autocapitalize="none" required></div>' +
+    '<div class="fld" style="margin-bottom:12px"><label for="lp">Mật khẩu</label><input type="password" id="lp" name="password" autocomplete="current-password" required></div>' +
+    '<label class="check" style="margin-bottom:16px"><input type="checkbox" id="lr" checked> Ghi nhớ đăng nhập</label>' +
+    '<button class="btn pri" type="submit" id="lb">Đăng nhập</button>' +
+    '<p class="small muted" style="text-align:center;margin:14px 0 0">Quên mật khẩu? Liên hệ quản trị viên để được cấp lại.</p>' +
+    '</form></div>';
+  $('#lu').focus();
+  $('#loginF').onsubmit = function (e) {
+    e.preventDefault();
+    var b = $('#lb'); b.disabled = true; b.textContent = 'Đang đăng nhập…';
+    call('login', { username: $('#lu').value, password: $('#lp').value, remember: $('#lr').checked }).then(function (r) {
+      saveToken(r.token, $('#lr').checked); S.user = r.user;
+      if (r.user.doi_mk) renderForceChange(); else start();
+    }).catch(function (err) { renderLogin(errMsg(err)); $('#lu').value = ''; });
+  };
+}
+
+function renderForceChange() {
+  $('#app').innerHTML = '<div class="login-wrap"><div class="card login"><div class="logo-big">' + LOGO + '</div><h1>Đổi mật khẩu lần đầu</h1>' +
+    '<p class="muted small" style="text-align:center;margin-top:-8px">Vì lý do an toàn, hãy đặt mật khẩu mới trước khi sử dụng.</p><div id="fcBody"></div></div></div>';
+  pwForm($('#fcBody'), function () { start(); }, true);
+}
+
+function pwForm(host, done, force) {
+  host.innerHTML = '<form id="pwF"><div id="pwErr"></div>' +
+    '<div class="fld" style="margin-bottom:10px"><label>Mật khẩu hiện tại</label><input type="password" id="po" autocomplete="current-password" required></div>' +
+    '<div class="fld" style="margin-bottom:10px"><label>Mật khẩu mới</label><input type="password" id="pn" autocomplete="new-password" required><div class="hint">Tối thiểu 4 ký tự.</div></div>' +
+    '<div class="fld" style="margin-bottom:16px"><label>Nhập lại mật khẩu mới</label><input type="password" id="pn2" autocomplete="new-password" required></div>' +
+    '<div class="row"><button class="btn pri" type="submit" id="pwB">Lưu mật khẩu</button>' + (force ? '<button class="btn ghost" type="button" id="pwOut">Đăng xuất</button>' : '') + '</div></form>';
+  if (force) $('#pwOut').onclick = logout;
+  $('#pwF').onsubmit = function (e) {
+    e.preventDefault();
+    if ($('#pn').value !== $('#pn2').value) { $('#pwErr').innerHTML = '<div class="err">Hai lần nhập mật khẩu mới không khớp.</div>'; return; }
+    $('#pwB').disabled = true;
+    call('changePassword', { oldPassword: $('#po').value, newPassword: $('#pn').value }).then(function (u) {
+      S.user = u; toast('Đã đổi mật khẩu.'); done();
+    }).catch(function (err) { $('#pwB').disabled = false; $('#pwErr').innerHTML = '<div class="err">' + esc(errMsg(err)) + '</div>'; });
+  };
+}
+
+function changePwModal() {
+  var m = modal('Đổi mật khẩu', '<div id="cpBody"></div>', '');
+  pwForm($('#cpBody', m.el), function () { m.close(); }, false);
+}
+
+function start() {
+  call('me', {}).then(function (u) {
+    S.user = u;
+    if (u.doi_mk) return renderForceChange();
+    shell();
+    call('listTypes', {}).then(function (t) { S.types = t; }).catch(function () {});
+    if (BOOT.openShip) { var s = BOOT.openShip; BOOT.openShip = ''; go('ship', s); } else go('dash');
+  }).catch(function (e) {
+    if (e && (e.code === 'AUTH' || e.code === 'MUST_CHANGE')) return; // đã xử lý trong call()
+    renderLogin(errMsg(e));
+  });
+}
+
+/* ---------------- modal ---------------- */
+function modal(title, body, foot, wide) {
+  var bg = document.createElement('div'); bg.className = 'modal-bg';
+  bg.innerHTML = '<div class="modal' + (wide ? ' wide' : '') + '" role="dialog" aria-label="' + esc(title) + '"><div class="modal-h"><h2>' + esc(title) + '</h2><button class="x" aria-label="Đóng">×</button></div>' +
+    '<div class="modal-b">' + body + '</div>' + (foot ? '<div class="modal-f">' + foot + '</div>' : '') + '</div>';
+  document.body.appendChild(bg);
+  var close = function () { bg.remove(); document.removeEventListener('keydown', onKey); };
+  var onKey = function (e) { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  $('.x', bg).onclick = close;
+  bg.addEventListener('mousedown', function (e) { if (e.target === bg) close(); });
+  return { el: bg, close: close };
+}
+
+function confirmBox(title, text, okLabel, danger) {
+  return new Promise(function (res) {
+    var m = modal(title, '<p style="margin:0">' + esc(text) + '</p>', '<button class="btn" data-r="0">Hủy</button><button class="btn ' + (danger ? 'pri' : 'pri') + '" data-r="1">' + esc(okLabel || 'Đồng ý') + '</button>');
+    $$('[data-r]', m.el).forEach(function (b) { b.onclick = function () { m.close(); res(b.dataset.r === '1'); }; });
+  });
+}
+
+/* ---------------- tổng quan ---------------- */
+function viewDash() {
+  var main = $('#main');
+  main.innerHTML = '<div class="page-head"><div><h1>Tổng quan</h1><div class="muted">Giấy tờ cần chú ý trên các tàu bạn được giao.</div></div></div>' + loading();
+  call('dashboard', {}).then(function (d) {
+    var c = d.counts;
+    var rows = d.items.map(function (x) {
+      return '<tr class="click" data-ship="' + esc(x.ma_tau) + '"><td><b>' + esc(x.ten_tau) + '</b><div class="small muted">' + esc(x.ma_tau) + '</div></td><td>' + esc(x.ten_loai) +
+        (x.so_hieu ? '<div class="small muted">Số ' + esc(x.so_hieu) + '</div>' : '') + '</td><td class="nowrap">' + vn(x.ngay_het_han) + '</td><td>' + chip(x.status, x.status_label) + '</td></tr>';
+    }).join('');
+    var mg = [], mIdx = {};
+    d.missing.forEach(function (x) { if (!mIdx[x.ma_tau]) { mIdx[x.ma_tau] = { ma_tau: x.ma_tau, ten_tau: x.ten_tau, list: [] }; mg.push(mIdx[x.ma_tau]); } mIdx[x.ma_tau].list.push(x.ten_loai); });
+    var miss = mg.map(function (x) {
+      return '<tr class="click" data-ship="' + esc(x.ma_tau) + '"><td><b>' + esc(x.ten_tau) + '</b><div class="small muted">' + esc(x.ma_tau) + '</div></td><td><div class="row" style="gap:6px">' + x.list.map(function (t) { return chip('missing', t); }).join('') + '</div></td></tr>';
+    }).join('');
+    main.innerHTML =
+      '<div class="page-head"><div><h1>Tổng quan</h1><div class="muted">Hôm nay ' + vn(d.today) + ' · ' + c.ships + ' tàu đang hoạt động</div></div></div>' +
+      '<div class="stats">' +
+      '<button class="stat red" data-f="expired"><div class="n">' + c.expired + '</div><div class="l">Giấy đã hết hạn</div></button>' +
+      '<button class="stat amber" data-f="soon"><div class="n">' + c.soon + '</div><div class="l">Hết hạn trong ' + d.threshold + ' ngày</div></button>' +
+      '<button class="stat violet" data-f="missing"><div class="n">' + c.missing + '</div><div class="l">Giấy bắt buộc còn thiếu</div></button>' +
+      '<button class="stat green" data-f="ok"><div class="n">' + c.ok_ships + '<span class="muted" style="font-size:16px"> / ' + c.ships + '</span></div><div class="l">Tàu đủ hồ sơ, còn hạn</div></button>' +
+      '</div>' +
+      '<div class="card" style="margin-bottom:18px" id="calCard"></div>' +
+      '<div class="card" style="margin-bottom:18px"><div class="card-b"><h2>Cần gia hạn</h2></div>' +
+      (rows ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tàu</th><th>Giấy tờ</th><th>Ngày hết hạn</th><th>Tình trạng</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="empty">Không có giấy tờ nào hết hạn hoặc sắp hết hạn.</div>') +
+      '</div>' +
+      '<div class="card"><div class="card-b"><h2>Giấy bắt buộc còn thiếu</h2></div>' +
+      (miss ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:30%">Tàu</th><th>Giấy bắt buộc chưa có</th></tr></thead><tbody>' + miss + '</tbody></table></div>' : '<div class="empty">Tất cả tàu đã có đủ giấy bắt buộc.</div>') +
+      '</div>';
+    $$('tr[data-ship]', main).forEach(function (tr) { tr.onclick = function () { go('ship', tr.dataset.ship); }; });
+    drawCalendar($('#calCard'), d.calendar || [], d.today);
+    $$('.stat', main).forEach(function (b) { b.onclick = function () { S.shipFilter = b.dataset.f; go('ships'); }; });
+  }).catch(function (e) { main.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+/* ---------------- lịch hết hạn ---------------- */
+var MONTHS = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
+function ymd(y, m, d) { return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
+
+function drawCalendar(card, events, today) {
+  var byDay = {};
+  events.forEach(function (e) { (byDay[e.d] = byDay[e.d] || []).push(e); });
+  var ty = +today.slice(0, 4), tm = +today.slice(5, 7) - 1;
+  var cur = S.calMonth || { y: ty, m: tm };
+  var sel = null;
+  var render = function () {
+    S.calMonth = cur;
+    var first = new Date(Date.UTC(cur.y, cur.m, 1));
+    var days = new Date(Date.UTC(cur.y, cur.m + 1, 0)).getUTCDate();
+    var lead = (first.getUTCDay() + 6) % 7; // tuần bắt đầu thứ Hai
+    var monthKey = ymd(cur.y, cur.m, 1).slice(0, 7);
+    var inMonth = events.filter(function (e) { return e.d.slice(0, 7) === monthKey; });
+    var cells = '';
+    for (var i = 0; i < lead; i++) cells += '<div class="cal-c out"></div>';
+    for (var d = 1; d <= days; d++) {
+      var key = ymd(cur.y, cur.m, d), ev = byDay[key] || [];
+      var past = key < today;
+      var cls = 'cal-c' + (key === today ? ' today' : '') + (ev.length ? ' has' : '') + (past ? ' past' : '') + (sel === key ? ' sel' : '');
+      var chips = ev.slice(0, 3).map(function (e) { return '<div class="cal-ev ' + (past || key === today ? 'expired' : e.status) + '" title="' + esc(e.ten_tau + ' · ' + e.ten_loai) + '">' + esc(e.ten_tau) + ' · ' + esc(e.ten_loai) + '</div>'; }).join('');
+      cells += '<div class="' + cls + '" data-day="' + key + '"><div class="cal-n">' + d + (ev.length ? '<span class="cal-cnt ' + (past || key === today ? 'expired' : ev.some(function (e) { return e.status === 'soon'; }) ? 'soon' : 'ok') + '">' + ev.length + '</span>' : '') + '</div>' + chips + (ev.length > 3 ? '<div class="cal-more">+' + (ev.length - 3) + ' giấy khác</div>' : '') + '</div>';
+    }
+    var total = (lead + days) % 7; if (total) for (var j = total; j < 7; j++) cells += '<div class="cal-c out"></div>';
+    var list = sel ? (byDay[sel] || []) : inMonth;
+    var listHtml = list.length ? '<table class="tbl"><thead><tr><th>Ngày hết hạn</th><th>Tàu</th><th>Giấy tờ</th><th>Tình trạng</th></tr></thead><tbody>' + list.map(function (e) {
+      var st = e.d <= today ? 'expired' : e.status;
+      return '<tr class="click" data-ship="' + esc(e.ma_tau) + '"><td class="nowrap">' + vn(e.d) + '</td><td><b>' + esc(e.ten_tau) + '</b></td><td>' + esc(e.ten_loai) + (e.so_hieu ? '<div class="small muted">Số ' + esc(e.so_hieu) + '</div>' : '') + '</td><td>' + chip(st, st === 'ok' ? 'Còn hạn' : null) + '</td></tr>';
+    }).join('') + '</tbody></table>' : '<div class="empty">' + (sel ? 'Không có giấy nào hết hạn ngày ' + vn(sel) + '.' : 'Không có giấy nào hết hạn trong ' + MONTHS[cur.m].toLowerCase() + '.') + '</div>';
+    card.innerHTML = '<div class="card-b cal-head"><h2>Lịch hết hạn giấy tờ</h2><div class="spacer"></div><div class="cal-nav">' +
+      '<button class="btn sm" data-cal="-1" aria-label="Tháng trước">‹</button><b class="cal-title">' + MONTHS[cur.m] + ' / ' + cur.y + '</b><button class="btn sm" data-cal="1" aria-label="Tháng sau">›</button>' +
+      '<button class="btn sm ghost" data-cal="0">Hôm nay</button></div></div>' +
+      '<div class="cal-legend small muted"><span><i class="dot expired"></i> Đã/đến hạn</span><span><i class="dot soon"></i> Hết hạn trong 30 ngày</span><span><i class="dot ok"></i> Còn xa</span><span class="spacer"></span><span>' + inMonth.length + ' giấy hết hạn trong tháng</span></div>' +
+      '<div class="cal"><div class="cal-w">T2</div><div class="cal-w">T3</div><div class="cal-w">T4</div><div class="cal-w">T5</div><div class="cal-w">T6</div><div class="cal-w">T7</div><div class="cal-w">CN</div>' + cells + '</div>' +
+      '<div class="cal-list"><div class="card-b" style="padding-bottom:8px"><h3>' + (sel ? 'Ngày ' + vn(sel) : 'Trong ' + MONTHS[cur.m].toLowerCase() + ' / ' + cur.y) + (sel ? ' <button class="btn sm ghost" data-clear="1">Xem cả tháng</button>' : '') + '</h3></div><div class="tbl-wrap">' + listHtml + '</div></div>';
+    $$('[data-cal]', card).forEach(function (b) { b.onclick = function () { var k = +b.dataset.cal; sel = null; if (!k) cur = { y: ty, m: tm }; else { var m = cur.m + k; cur = { y: cur.y + Math.floor(m / 12), m: (m % 12 + 12) % 12 }; } render(); }; });
+    $$('.cal-c.has', card).forEach(function (c) { c.onclick = function () { sel = sel === c.dataset.day ? null : c.dataset.day; render(); }; });
+    $$('[data-clear]', card).forEach(function (b) { b.onclick = function () { sel = null; render(); }; });
+    $$('tr[data-ship]', card).forEach(function (tr) { tr.onclick = function () { go('ship', tr.dataset.ship); }; });
+  };
+  render();
+}
+
+/* ---------------- danh sách tàu ---------------- */
+function viewShips() {
+  var main = $('#main');
+  var isAdmin = S.user.vai_tro === 'admin';
+  main.innerHTML = '<div class="page-head"><div><h1>Danh sách tàu</h1></div><div class="spacer"></div>' +
+    (isAdmin ? '<button class="btn" id="impBtn">Nhập từ Excel</button><button class="btn pri" id="addShip">+ Thêm tàu</button>' : '') + '</div>' +
+    '<div class="filters"><input class="search" id="q" placeholder="Tìm theo tên, mã, số đăng ký…">' +
+    ['all', 'expired', 'soon', 'missing', 'ok'].map(function (f) { return '<button class="chipbtn" data-f="' + f + '">' + (f === 'all' ? 'Tất cả' : f === 'ok' ? 'Đủ, còn hạn' : ST_LABEL[f]) + '</button>'; }).join('') +
+    (isAdmin ? '<label class="check small"><input type="checkbox" id="stopped"> Hiện tàu ngừng</label>' : '') +
+    '</div><div id="shipsBox">' + loading() + '</div>';
+  var filter = S.shipFilter || 'all'; S.shipFilter = null;
+  var data = [];
+  var draw = function () {
+    var q = $('#q').value.trim().toLowerCase();
+    $$('.chipbtn', main).forEach(function (b) { b.classList.toggle('on', b.dataset.f === filter); });
+    var list = data.filter(function (s) {
+      if (filter !== 'all' && s.overall !== filter) return false;
+      if (!q) return true;
+      return (s.ten_tau + ' ' + s.ma_tau + ' ' + (s.so_dang_ky || '') + ' ' + (s.loai_tau || '')).toLowerCase().indexOf(q) >= 0;
+    });
+    $('#shipsBox').innerHTML = list.length ? '<div class="ships">' + list.map(function (s) {
+      var m = s.summary;
+      return '<div class="card ship ' + s.overall + '" data-ship="' + esc(s.ma_tau) + '" tabindex="0">' +
+        '<div class="row"><div class="nm">' + esc(s.ten_tau) + '</div><div class="spacer"></div>' + (s.trang_thai === 'Ngừng' ? chip('gray', 'Ngừng') : chip(s.overall, s.overall === 'ok' ? 'Đủ, còn hạn' : null)) + '</div>' +
+        '<div class="small muted">' + esc(s.ma_tau) + (s.so_dang_ky ? ' · ' + esc(s.so_dang_ky) : '') + (s.loai_tau ? ' · ' + esc(s.loai_tau) : '') + '</div>' +
+        '<div class="counts">' + (m.expired ? chip('expired', m.expired + ' hết hạn') : '') + (m.soon ? chip('soon', m.soon + ' sắp hết hạn') : '') +
+        (m.missing ? chip('missing', 'Thiếu ' + m.missing) : '') + chip('gray', m.total + ' giấy') + (s.cong_khai ? chip('pub', 'Công khai') : '') + '</div></div>';
+    }).join('') + '</div>' : '<div class="card empty">' + (data.length ? 'Không có tàu phù hợp bộ lọc.' : (isAdmin ? 'Chưa có tàu nào. Bấm "Thêm tàu" hoặc "Nhập từ Excel" để bắt đầu.' : 'Bạn chưa được giao tàu nào. Liên hệ quản trị viên.')) + '</div>';
+    $$('[data-ship]', main).forEach(function (el) { el.onclick = function () { go('ship', el.dataset.ship); }; el.onkeydown = function (e) { if (e.key === 'Enter') go('ship', el.dataset.ship); }; });
+  };
+  var load = function () {
+    call('listShips', { includeStopped: isAdmin && $('#stopped') && $('#stopped').checked }).then(function (d) { data = d; draw(); })
+      .catch(function (e) { $('#shipsBox').innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+  };
+  $('#q').oninput = draw;
+  $$('.chipbtn', main).forEach(function (b) { b.onclick = function () { filter = b.dataset.f; draw(); }; });
+  if (isAdmin) {
+    $('#stopped').onchange = load;
+    $('#addShip').onclick = function () { shipForm(null, function (s) { go('ship', s.ma_tau); }); };
+    $('#impBtn').onclick = function () { importModal(load); };
+  }
+  load();
+}
+
+/* ---------------- chi tiết tàu ---------------- */
+function viewShip(maTau) {
+  var main = $('#main');
+  main.innerHTML = loading();
+  call('getShip', { ma_tau: maTau }).then(function (d) { drawShip(d); })
+    .catch(function (e) { main.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div><button class="btn" id="bk">← Danh sách tàu</button>'; $('#bk').onclick = function () { go('ships'); }; });
+}
+
+function publicUrl(token) { return (BOOT.frontUrl || BOOT.appUrl || '') + '?p=' + encodeURIComponent(token); }
+
+function makeQr(text) { try { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q; } catch (e) { return null; } }
+function qrSvg(q) { return q ? q.createSvgTag({ cellSize: 4, margin: 8, scalable: true }) : ''; }
+function qrPng(q, caption, cb) {
+  var n = q.getModuleCount(), cell = 12, m = 48, size = n * cell + m * 2;
+  var c = document.createElement('canvas'); c.width = size; c.height = size + 70;
+  var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  for (var r = 0; r < n; r++) for (var k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(m + k * cell, m + r * cell, cell, cell);
+  g.fillStyle = '#8B1E2E'; g.font = 'bold 26px Arial'; g.textAlign = 'center'; g.fillText(caption, size / 2, size + 30);
+  c.toBlob(cb, 'image/png');
+}
+
+function drawShip(d) {
+  var s = d.ship, main = $('#main'), isAdmin = S.user.vai_tro === 'admin';
+  var pub = '';
+  if (s.cong_khai && s.public_token) {
+    var url = publicUrl(s.public_token);
+    var qr = makeQr(url);
+    pub = '<div class="pubbox" style="margin-top:14px"><div class="qr">' + qrSvg(qr) + '</div>' +
+      '<div style="flex:1;min-width:240px"><b>Trang công khai</b><div class="small muted" style="margin:2px 0 8px">Ai có link hoặc quét mã QR đều xem được các giấy tờ được đánh dấu công khai, không cần đăng nhập.</div>' +
+      '<div class="row"><input id="pubUrl" readonly value="' + esc(url) + '"><button class="btn sm" id="cpy">Sao chép</button><a class="btn sm" target="_blank" rel="noopener" href="' + esc(url) + '">Mở</a>' +
+      (qr ? '<button class="btn sm" id="qrDl">Tải mã QR</button>' : '') +
+      (isAdmin ? '<button class="btn sm ghost" id="regen">Đổi link</button>' : '') + '</div></div></div>';
+  }
+  var head =
+    '<div class="row" style="margin-bottom:12px"><button class="btn ghost sm" id="back">← Danh sách tàu</button></div>' +
+    '<div class="card"><div class="ship-head"><div style="flex:1;min-width:240px">' +
+    '<div class="row"><h1 style="margin:0">' + esc(s.ten_tau) + '</h1>' + (s.trang_thai === 'Ngừng' ? chip('gray', 'Ngừng hoạt động') : chip(s.overall, s.overall === 'ok' ? 'Đủ hồ sơ, còn hạn' : null)) + '</div>' +
+    '<dl class="kv" style="margin-top:10px"><dt>Mã tàu</dt><dd>' + esc(s.ma_tau) + '</dd>' +
+    (s.so_dang_ky ? '<dt>Số đăng ký</dt><dd>' + esc(s.so_dang_ky) + '</dd>' : '') +
+    (s.loai_tau ? '<dt>Loại tàu</dt><dd>' + esc(s.loai_tau) + '</dd>' : '') +
+    (s.nguoi_phu_trach ? '<dt>Phụ trách</dt><dd>' + esc(s.nguoi_phu_trach) + '</dd>' : '') +
+    (s.ghi_chu ? '<dt>Ghi chú</dt><dd>' + esc(s.ghi_chu) + '</dd>' : '') + '</dl></div>' +
+    '<div class="row">' + (isAdmin && s.folder_url ? '<a class="btn sm" target="_blank" rel="noopener" href="' + esc(s.folder_url) + '">Thư mục Drive</a>' : '') +
+    (isAdmin ? '<button class="btn sm" id="editShip">Sửa thông tin tàu</button>' : '') + '</div></div>' +
+    (pub ? '<div style="padding:0 20px 18px">' + pub + '</div>' : '') + '</div>';
+
+  var groups = d.groups.map(function (g) {
+    var docs = g.current.map(function (x) { return docHtml(x, d.can_edit, isAdmin, false); }).join('');
+    var hist = g.history.length ? '<details class="hist"><summary>Bản cũ đã thay thế (' + g.history.length + ')</summary>' + g.history.map(function (x) { return docHtml(x, false, false, true); }).join('') + '</details>' : '';
+    return '<div class="card"><div class="group-h"><h3>' + esc(g.ten_loai) + '</h3>' +
+      (g.bat_buoc ? '<span class="chip gray">Bắt buộc</span>' : '') + (g.co_thoi_han ? '' : '<span class="chip gray">Vô thời hạn</span>') +
+      '<div class="spacer"></div>' + chip(g.status === 'none' ? 'none' : g.status, g.status === 'ok' ? 'Còn hạn' : g.status === 'none' ? 'Chưa có' : null) +
+      (d.can_edit ? '<button class="btn sm" data-add="' + esc(g.ma_loai) + '">+ Thêm</button>' : '') + '</div>' +
+      (docs || '<div class="empty">Chưa có giấy tờ này.</div>') + hist + '</div>';
+  }).join('');
+  main.innerHTML = head + '<div class="groups">' + groups + '</div>';
+
+  $('#back').onclick = function () { go('ships'); };
+  if ($('#qrDl')) $('#qrDl').onclick = function () {
+    qrPng(makeQr(publicUrl(s.public_token)), s.ten_tau, function (blob) {
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'QR_' + s.ma_tau + '.png';
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    });
+  };
+  if ($('#cpy')) $('#cpy').onclick = function () { var i = $('#pubUrl'); i.select(); try { document.execCommand('copy'); toast('Đã sao chép link.'); } catch (e) { toast('Hãy chọn và sao chép link thủ công.', true); } };
+  if ($('#regen')) $('#regen').onclick = function () {
+    confirmBox('Đổi link công khai', 'Link và mã QR cũ sẽ ngừng hoạt động ngay. Tiếp tục?', 'Đổi link').then(function (ok) {
+      if (!ok) return; call('regenPublicToken', { ma_tau: s.ma_tau }).then(function () { toast('Đã tạo link mới.'); viewShip(s.ma_tau); }).catch(function (e) { toast(errMsg(e), true); });
+    });
+  };
+  if ($('#editShip')) $('#editShip').onclick = function () { shipForm(s, function () { viewShip(s.ma_tau); }); };
+  var byId = {};
+  d.groups.forEach(function (g) { g.current.concat(g.history).forEach(function (x) { byId[x.id] = x; }); });
+  $$('[data-add]', main).forEach(function (b) { b.onclick = function () { docForm({ ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: b.dataset.add }, function () { viewShip(s.ma_tau); }); }; });
+  $$('[data-edit]', main).forEach(function (b) { b.onclick = function () { var x = byId[b.dataset.edit]; docForm({ doc: x, ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: x.ma_loai }, function () { viewShip(s.ma_tau); }); }; });
+  $$('[data-renew]', main).forEach(function (b) { b.onclick = function () { var x = byId[b.dataset.renew]; docForm({ renew: x, ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: x.ma_loai }, function () { viewShip(s.ma_tau); }); }; });
+  $$('[data-del]', main).forEach(function (b) {
+    b.onclick = function () {
+      var x = byId[b.dataset.del];
+      confirmBox('Xóa hồ sơ', 'Xóa "' + x.ten_loai + (x.so_hieu ? ' số ' + x.so_hieu : '') + '"? File sẽ được chuyển vào thư mục lưu trữ, không mất hẳn.', 'Xóa', true).then(function (ok) {
+        if (!ok) return; call('deleteDoc', { id: x.id }).then(function () { toast('Đã xóa hồ sơ.'); viewShip(s.ma_tau); }).catch(function (e) { toast(errMsg(e), true); });
+      });
+    };
+  });
+  $$('[data-file]', main).forEach(function (b) { b.onclick = function () { var x = byId[b.dataset.doc]; openViewer(x.files, b.dataset.file, function (fid) { return call('getFile', { fileId: fid }); }, x.ten_loai + ' · ' + s.ten_tau); }; });
+}
+
+function docHtml(x, canEdit, isAdmin, old) {
+  var files = x.files.map(function (f, i) {
+    var isPdf = /pdf/.test(f.mime);
+    return '<button class="fbtn" data-doc="' + esc(x.id) + '" data-file="' + esc(f.id) + '">' + (isPdf ? '📄' : '🖼️') + ' ' + (isPdf ? 'PDF' : 'Ảnh') + ' ' + (i + 1) + (f.size ? ' <span class="muted">' + fsize(f.size) + '</span>' : '') + '</button>';
+  }).join('');
+  return '<div class="doc"><div>' +
+    '<div class="row" style="gap:8px">' + (x.so_hieu ? '<b>Số ' + esc(x.so_hieu) + '</b>' : '<b>' + esc(x.ten_loai) + '</b>') +
+    (old ? chip('gray', 'Đã thay thế') : chip(x.status, x.status_label)) + (x.cong_khai && !old ? chip('pub', 'Công khai') : '') + '</div>' +
+    '<div class="meta muted">' + (x.co_quan_cap ? '<span>Cơ quan cấp: <b>' + esc(x.co_quan_cap) + '</b></span>' : '') +
+    '<span>Ngày cấp: <b>' + vn(x.ngay_cap) + '</b></span>' + '<span>Hết hạn: <b>' + (x.ngay_het_han ? vn(x.ngay_het_han) : 'Không thời hạn') + '</b></span></div>' +
+    (x.ghi_chu ? '<div class="small muted" style="margin-top:4px">' + esc(x.ghi_chu) + '</div>' : '') +
+    '<div class="files">' + (files || '<span class="small muted">Không có file đính kèm</span>') + '</div>' +
+    '<div class="small muted" style="margin-top:6px">Cập nhật ' + vnTime(x.sua_luc) + ' bởi ' + esc(x.sua_boi) + '</div>' +
+    '</div>' + (canEdit ? '<div class="row" style="align-items:flex-start;gap:6px">' +
+      (x.co_thoi_han ? '<button class="btn sm pri" data-renew="' + esc(x.id) + '">Gia hạn</button>' : '') +
+      '<button class="btn sm" data-edit="' + esc(x.id) + '">Sửa</button>' + (isAdmin ? '<button class="btn sm danger" data-del="' + esc(x.id) + '">Xóa</button>' : '') + '</div>' : '') +
+    '</div>';
+}
+
+/* ---------------- form hồ sơ ---------------- */
+function getTypes() { return S.types ? Promise.resolve(S.types) : call('listTypes', {}).then(function (t) { S.types = t; return t; }); }
+
+function readAsDataUrl(file) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsDataURL(file); }); }
+
+function fileToB64(file) { return readAsDataUrl(file).then(function (u) { return u.split(',')[1]; }); }
+
+function decodeImage(src) {
+  // src: File hoặc Blob. Giải mã thẳng thành bitmap, không qua <img src=...>
+  if (window.createImageBitmap) return createImageBitmap(src);
+  return Promise.reject(new Error('no createImageBitmap'));
+}
+
+function compressImage(file) {
+  // Ảnh lớn được thu nhỏ còn cạnh dài 2200px, JPEG 85% để tải lên nhanh; PDF và HEIC giữ nguyên.
+  var original = function () { return fileToB64(file).then(function (d) { return { name: file.name, mime: file.type || 'application/octet-stream', data: d, size: file.size }; }); };
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 900 * 1024) return original();
+  return decodeImage(file).then(function (bmp) {
+    var max = 2200, w = bmp.width, h = bmp.height, k = Math.min(1, max / Math.max(w, h));
+    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    var data = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+    var bytes = Math.round(data.length * 3 / 4);
+    if (bytes >= file.size) return original();
+    return { name: file.name.replace(/\.\w+$/, '') + '.jpg', mime: 'image/jpeg', data: data, size: bytes, file: file };
+  }).catch(original);
+}
+
+function thumbInto(el, src) {
+  decodeImage(src).then(function (bmp) {
+    var c = document.createElement('canvas'), s = 80, k = Math.max(s / bmp.width, s / bmp.height);
+    c.width = s; c.height = s; c.className = 'thumb';
+    c.getContext('2d').drawImage(bmp, (s - bmp.width * k) / 2, (s - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+    if (bmp.close) bmp.close();
+    el.innerHTML = ''; el.appendChild(c);
+  }).catch(function () {});
+}
+
+function docForm(o, done) {
+  getTypes().then(function (types) {
+    var t = types.filter(function (x) { return x.ma_loai === o.ma_loai; })[0];
+    if (!t) { toast('Không tìm thấy loại giấy.', true); return; }
+    var edit = o.doc || null, renew = o.renew || null, src = edit || {};
+    var title = (edit ? 'Sửa ' : renew ? 'Gia hạn ' : 'Thêm ') + t.ten_loai;
+    var m = modal(title,
+      '<div id="dfErr"></div><div class="small muted" style="margin:-4px 0 12px">Tàu <b>' + esc(o.ten_tau) + '</b>' + (renew ? ' · Bản mới sẽ thay thế bản số ' + esc(renew.so_hieu || renew.id) + ' (bản cũ được lưu lại trong lịch sử)' : '') + '</div>' +
+      '<form class="form" id="dfF">' +
+      '<div class="fld"><label>Số hiệu giấy</label><input type="text" id="dSo" value="' + esc(src.so_hieu || '') + '" placeholder="VD: 123/ĐK"></div>' +
+      '<div class="fld"><label>Cơ quan cấp</label><input type="text" id="dCq" value="' + esc(src.co_quan_cap || (renew && renew.co_quan_cap) || '') + '"></div>' +
+      '<div class="fld"><label>Ngày cấp</label><input type="date" id="dCap" value="' + esc(src.ngay_cap || '') + '"></div>' +
+      (t.co_thoi_han ? '<div class="fld"><label>Ngày hết hạn *</label><input type="date" id="dHet" value="' + esc(src.ngay_het_han || '') + '" required>' + (t.thoi_han_thang ? '<div class="hint">Gợi ý theo thời hạn ' + esc(t.thoi_han_thang) + ' tháng khi nhập ngày cấp.</div>' : '') + '</div>' : '<div class="fld"><label>Ngày hết hạn</label><input type="text" disabled value="Vô thời hạn"></div>') +
+      '<div class="fld full"><label>Ảnh chụp / file PDF' + (edit ? '' : ' *') + '</label>' +
+      '<div class="drop" id="drop">Bấm để chọn hoặc kéo thả ảnh, PDF vào đây<br><span class="small">Có thể chọn nhiều trang. Trên điện thoại có thể chụp trực tiếp.</span></div>' +
+      '<input type="file" id="dFiles" accept="image/*,application/pdf" multiple class="hidden"><div class="flist" id="flist"></div></div>' +
+      '<div class="fld full"><label>Ghi chú</label><textarea id="dNote">' + esc(src.ghi_chu || '') + '</textarea></div>' +
+      '<label class="check full"><input type="checkbox" id="dPub"' + ((edit ? edit.cong_khai : renew ? renew.cong_khai : false) ? ' checked' : '') + '> Công khai trên trang xem không cần đăng nhập</label>' +
+      '</form>',
+      '<button class="btn" id="dCancel">Hủy</button><button class="btn pri" id="dSave">' + (renew ? 'Lưu bản gia hạn' : 'Lưu') + '</button>', false);
+    var el = m.el, existing = (edit ? edit.files : []).map(function (f) { return { id: f.id, name: f.name, mime: f.mime, size: f.size, removed: false }; }), added = [];
+    var drawFiles = function () {
+      $('#flist', el).innerHTML = existing.map(function (f, i) {
+        return '<div class="fitem' + (f.removed ? ' removed' : '') + '"><div class="ficon">' + (/pdf/.test(f.mime) ? 'PDF' : 'ẢNH') + '</div><div style="flex:1" class="small">' + esc(f.name) + '<div class="muted">Đã lưu' + (f.size ? ' · ' + fsize(f.size) : '') + '</div></div><button type="button" class="btn sm ghost" data-ex="' + i + '">' + (f.removed ? 'Giữ lại' : 'Bỏ') + '</button></div>';
+      }).join('') + added.map(function (f, i) {
+        return '<div class="fitem"><div class="ficon" data-th="' + i + '">' + (/pdf/.test(f.mime) ? 'PDF' : 'ẢNH') + '</div>' + '<div style="flex:1" class="small">' + esc(f.name) + '<div class="muted">Mới · ' + fsize(f.size) + '</div></div><button type="button" class="btn sm ghost" data-ad="' + i + '">Bỏ</button></div>';
+      }).join('');
+      $$('[data-ex]', el).forEach(function (b) { b.onclick = function () { var f = existing[+b.dataset.ex]; f.removed = !f.removed; drawFiles(); }; });
+      $$('[data-ad]', el).forEach(function (b) { b.onclick = function () { added.splice(+b.dataset.ad, 1); drawFiles(); }; });
+      $$('[data-th]', el).forEach(function (d) { var f = added[+d.dataset.th]; if (f && f.file && /^image\/(jpeg|png|webp|gif)/.test(f.file.type)) thumbInto(d, f.file); });
+    };
+    drawFiles();
+    var addFiles = function (list) {
+      var arr = Array.prototype.slice.call(list || []);
+      var bad = arr.filter(function (f) { return !/^(image\/|application\/pdf)/.test(f.type) && !/\.(heic|heif)$/i.test(f.name); });
+      if (bad.length) toast('Chỉ nhận ảnh hoặc PDF: ' + bad.map(function (f) { return f.name; }).join(', '), true);
+      arr = arr.filter(function (f) { return bad.indexOf(f) < 0; });
+      var big = arr.filter(function (f) { return f.size > 25 * 1024 * 1024; });
+      if (big.length) { toast('File quá lớn (tối đa ~15 MB sau nén): ' + big.map(function (f) { return f.name; }).join(', '), true); arr = arr.filter(function (f) { return big.indexOf(f) < 0; }); }
+      $('#drop', el).textContent = 'Đang xử lý ' + arr.length + ' file…';
+      Promise.all(arr.map(compressImage)).then(function (res) {
+        res.forEach(function (r, i) { r.file = arr[i]; if (!r.mime && /\.(heic|heif)$/i.test(r.name)) r.mime = 'image/heic'; if (r.size > 15 * 1024 * 1024) toast('"' + r.name + '" vẫn lớn hơn 15 MB, không thể tải lên.', true); else added.push(r); });
+        $('#drop', el).innerHTML = 'Bấm để chọn thêm hoặc kéo thả ảnh, PDF vào đây';
+        drawFiles();
+      });
+    };
+    $('#drop', el).onclick = function () { $('#dFiles', el).click(); };
+    $('#dFiles', el).onchange = function (e) { addFiles(e.target.files); e.target.value = ''; };
+    $('#drop', el).ondragover = function (e) { e.preventDefault(); this.classList.add('over'); };
+    $('#drop', el).ondragleave = function () { this.classList.remove('over'); };
+    $('#drop', el).ondrop = function (e) { e.preventDefault(); this.classList.remove('over'); addFiles(e.dataTransfer.files); };
+    if (t.co_thoi_han && t.thoi_han_thang) {
+      $('#dCap', el).onchange = function () { var het = $('#dHet', el); if (this.value && (!het.value || het.dataset.auto === '1')) { het.value = addMonths(this.value, +t.thoi_han_thang); het.dataset.auto = '1'; } };
+      $('#dHet', el).oninput = function () { this.dataset.auto = '0'; };
+    }
+    $('#dCancel', el).onclick = m.close;
+    $('#dSave', el).onclick = function () {
+      var het = $('#dHet', el);
+      if (t.co_thoi_han && !het.value) { $('#dfErr', el).innerHTML = '<div class="err">Nhập ngày hết hạn.</div>'; return; }
+      var keep = existing.filter(function (f) { return !f.removed; }).length;
+      if (!keep && !added.length) { $('#dfErr', el).innerHTML = '<div class="err">Hãy đính kèm ít nhất một ảnh hoặc file PDF.</div>'; return; }
+      var total = added.reduce(function (n, f) { return n + f.size; }, 0);
+      if (total > 30 * 1024 * 1024) { $('#dfErr', el).innerHTML = '<div class="err">Tổng dung lượng file mới quá lớn (' + fsize(total) + '). Hãy lưu tối đa khoảng 30 MB mỗi lần, phần còn lại thêm bằng nút Sửa.</div>'; return; }
+      var b = this; b.disabled = true; b.textContent = 'Đang tải lên…';
+      var payload = {
+        id: edit ? edit.id : '', ma_tau: o.ma_tau, ma_loai: t.ma_loai, thay_the_id: renew ? renew.id : '',
+        so_hieu: $('#dSo', el).value, co_quan_cap: $('#dCq', el).value, ngay_cap: $('#dCap', el).value, ngay_het_han: het ? het.value : '',
+        ghi_chu: $('#dNote', el).value, cong_khai: $('#dPub', el).checked,
+        uploads: added.map(function (f) { return { name: f.name, mime: f.mime, data: f.data }; }),
+        removeFileIds: existing.filter(function (f) { return f.removed; }).map(function (f) { return f.id; })
+      };
+      call('saveDoc', payload).then(function () { m.close(); toast(renew ? 'Đã lưu bản gia hạn.' : 'Đã lưu hồ sơ.'); done(); })
+        .catch(function (e) { b.disabled = false; b.textContent = 'Lưu'; $('#dfErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; el.scrollTop = 0; });
+    };
+  });
+}
+
+/* ---------------- xem file ---------------- */
+/* Trình đọc PDF riêng (pdf.js), tải khi cần lần đầu. Không dùng khung PDF của Chrome vì bị chặn trong Apps Script. */
+var PDFJS_P = null;
+function addScript(code) { var el = document.createElement('script'); el.text = code; document.head.appendChild(el); }
+var PDFJS_CDN = [
+  ['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js', 'sha384-sS8B4COeBqzQV9DaPpp5cbpF+xz2jPcFbN3L8FL3/dx0RMC6WLUwTUOFm0iFb1lw', 'pdfjsWorker'],
+  ['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js', 'sha384-OemFRmhjDZwhIKuUld0HJozkF2YErsgDaCL41trxGQZt4/WgnopJQqQl2DvDZ07Z', 'pdfjsLib']
+];
+function addScriptSrc(src, sri) {
+  return new Promise(function (ok, bad) {
+    var el = document.createElement('script'); el.src = src; if (sri) { el.integrity = sri; el.crossOrigin = 'anonymous'; }
+    el.onload = ok; el.onerror = function () { bad(new Error('không tải được ' + src.split('/').pop())); };
+    document.head.appendChild(el);
+  });
+}
+function loadPdfJsLocal() {
+  if (BOOT.web) {
+    // Trên GitHub Pages: pdf.js nằm cùng trang web, tải thẳng.
+    return addScriptSrc('pdf/pdf.worker.min.js').then(function () { return addScriptSrc('pdf/pdf.min.js'); }).then(function () {
+      if (!window.pdfjsLib || !window.pdfjsWorker) throw new Error('pdf.js không chạy được');
+    });
+  }
+  return Promise.all([call('getAsset', { name: 'PdfWorker' }), call('getAsset', { name: 'PdfLib' })]).then(function (r) {
+    if (!window.pdfjsWorker) addScript(r[0]);
+    if (!window.pdfjsLib) addScript(r[1]);
+    if (!window.pdfjsLib || !window.pdfjsWorker) throw new Error('File PdfLib/PdfWorker không chạy được');
+  });
+}
+function loadPdfJsCdn() {
+  return PDFJS_CDN.reduce(function (p, c) {
+    return p.then(function () { return window[c[2]] ? null : addScriptSrc(c[0], c[1]); });
+  }, Promise.resolve());
+}
+function loadPdfJs() {
+  if (window.pdfjsLib && window.pdfjsWorker) return Promise.resolve(window.pdfjsLib);
+  if (!PDFJS_P) {
+    var localErr;
+    PDFJS_P = loadPdfJsLocal().catch(function (e) {
+      localErr = e;
+      return loadPdfJsCdn().catch(function (e2) { throw new Error(errMsg(localErr) + ' Dự phòng qua mạng cũng lỗi: ' + e2.message); });
+    }).then(function () {
+      if (!window.pdfjsLib || !window.pdfjsWorker) throw new Error(localErr ? errMsg(localErr) : 'Không nạp được trình đọc PDF');
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'main-thread';
+      return window.pdfjsLib;
+    });
+    PDFJS_P.catch(function () { PDFJS_P = null; });
+  }
+  return PDFJS_P;
+}
+
+function renderPdf(host, bytes, isCurrent) {
+  host.innerHTML = '<div class="loading" style="color:#ddd"><div class="spin"></div>Đang mở PDF…</div>';
+  return loadPdfJs().then(function (lib) {
+    return lib.getDocument({ data: bytes, isEvalSupported: false, disableAutoFetch: true, useSystemFonts: true }).promise;
+  }).then(function (pdf) {
+    if (!isCurrent()) return;
+    var wrap = document.createElement('div'); wrap.className = 'pdfpages';
+    host.innerHTML = ''; host.appendChild(wrap);
+    var info = document.createElement('div'); info.className = 'small'; info.style.cssText = 'color:#ddd;text-align:center;padding:6px';
+    info.textContent = pdf.numPages + ' trang'; wrap.appendChild(info);
+    var max = Math.min(pdf.numPages, 60);
+    var chain = Promise.resolve();
+    for (var i = 1; i <= max; i++) (function (n) {
+      chain = chain.then(function () {
+        if (!isCurrent()) return;
+        return pdf.getPage(n).then(function (page) {
+          var avail = Math.min(host.clientWidth - 24, 1100);
+          var base = page.getViewport({ scale: 1 });
+          var cssScale = Math.max(0.3, avail / base.width);
+          var ratio = Math.min(window.devicePixelRatio || 1, 2);
+          var vp = page.getViewport({ scale: cssScale * ratio });
+          var cv = document.createElement('canvas'); cv.className = 'pdfpage';
+          cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+          cv.style.width = Math.floor(vp.width / ratio) + 'px';
+          wrap.appendChild(cv);
+          return page.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+        });
+      });
+    })(i);
+    return chain.then(function () {
+      if (pdf.numPages > max) { var m = document.createElement('div'); m.className = 'small'; m.style.cssText = 'color:#ddd;text-align:center;padding:10px'; m.textContent = 'Chỉ hiển thị ' + max + ' trang đầu. Bấm "Tải về" để xem đủ.'; wrap.appendChild(m); }
+    });
+  });
+}
+
+function openViewer(files, startId, fetcher, title) {
+  var idx = Math.max(0, files.map(function (f) { return f.id; }).indexOf(startId));
+  var v = document.createElement('div'); v.className = 'viewer';
+  v.innerHTML = '<div class="viewer-h"><span class="t"></span><button class="btn sm" data-a="prev">‹</button><span class="small" data-a="pos"></span><button class="btn sm" data-a="next">›</button>' +
+    '<a class="btn sm" data-a="dl">Tải về</a><button class="btn sm" data-a="close">Đóng ✕</button></div><div class="viewer-b"></div>';
+  document.body.appendChild(v);
+  var urls = {}, cache = {}, blobs = {}, arrs = {};
+  var close = function () { v.remove(); Object.keys(urls).forEach(function (k) { URL.revokeObjectURL(urls[k]); }); document.removeEventListener('keydown', key); };
+  var key = function (e) { if (e.key === 'Escape') close(); if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); };
+  document.addEventListener('keydown', key);
+  var step = function (k) { if (files.length > 1) { idx = (idx + k + files.length) % files.length; show(); } };
+  $('[data-a=close]', v).onclick = close;
+  $('[data-a=prev]', v).onclick = function () { step(-1); };
+  $('[data-a=next]', v).onclick = function () { step(1); };
+  if (files.length < 2) { $('[data-a=prev]', v).classList.add('hidden'); $('[data-a=next]', v).classList.add('hidden'); }
+  var show = function () {
+    var f = files[idx], body = $('.viewer-b', v);
+    $('.t', v).textContent = title + (f.name ? ' — ' + f.name : '');
+    $('[data-a=pos]', v).textContent = files.length > 1 ? (idx + 1) + ' / ' + files.length : '';
+    body.innerHTML = '<div class="loading" style="color:#ddd"><div class="spin"></div>Đang mở file…</div>';
+    var p = cache[f.id] || (cache[f.id] = fetcher(f.id));
+    p.then(function (r) {
+      if (files[idx].id !== f.id) return;
+      if (!urls[f.id]) {
+        var bin = atob(r.data), arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        arrs[f.id] = arr;
+        blobs[f.id] = new Blob([arr], { type: r.mime });
+        urls[f.id] = URL.createObjectURL(blobs[f.id]);
+      }
+      var u = urls[f.id];
+      $('[data-a=dl]', v).href = u; $('[data-a=dl]', v).setAttribute('download', r.name || 'hoso');
+      if (/^image\//.test(r.mime) && !/hei[cf]/.test(r.mime)) {
+        body.innerHTML = '<div class="loading" style="color:#ddd"><div class="spin"></div>Đang hiển thị…</div>';
+        decodeImage(blobs[f.id]).then(function (bmp) {
+          if (files[idx].id !== f.id) return;
+          var c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.className = 'pic';
+          c.getContext('2d').drawImage(bmp, 0, 0); if (bmp.close) bmp.close();
+          body.innerHTML = ''; body.appendChild(c);
+        }).catch(function () { body.innerHTML = '<img src="' + u + '" alt="">'; });
+        return;
+      }
+      if (/pdf/.test(r.mime)) {
+        renderPdf(body, arrs[f.id].slice(), function () { return files[idx].id === f.id && document.body.contains(v); })
+          .catch(function (e) { body.innerHTML = '<div style="color:#fff;text-align:center;max-width:460px">Không hiển thị được PDF trong trang (' + esc(errMsg(e)) + ').<br><br><a class="btn pri" href="' + u + '" download="' + esc(r.name) + '">Tải file về máy</a></div>'; });
+        return;
+      }
+      body.innerHTML =
+        '<div style="color:#fff;text-align:center">Trình duyệt không xem trước được loại file này.<br><br><a class="btn pri" href="' + u + '" download="' + esc(r.name) + '">Tải về</a></div>';
+    }).catch(function (e) { delete cache[f.id]; body.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+  };
+  show();
+}
+
+/* ---------------- form tàu, nhập Excel ---------------- */
+function userOptions(sel) {
+  return call('listUsers', {}).then(function (users) {
+    return '<option value="">— Chưa chọn —</option>' + users.filter(function (u) { return u.trang_thai === 'Hoạt động'; }).map(function (u) { return '<option value="' + esc(u.username) + '"' + (u.username === sel ? ' selected' : '') + '>' + esc(u.ho_ten + ' (' + u.username + ')') + '</option>'; }).join('');
+  });
+}
+
+function shipForm(s, done) {
+  var isNew = !s; s = s || { trang_thai: 'Hoạt động' };
+  userOptions(s.nguoi_phu_trach).then(function (opts) {
+    var m = modal(isNew ? 'Thêm tàu' : 'Sửa thông tin tàu',
+      '<div id="sfErr"></div><form class="form" id="sfF">' +
+      '<div class="fld"><label>Mã tàu *</label><input type="text" id="sMa" value="' + esc(s.ma_tau || '') + '"' + (isNew ? '' : ' disabled') + ' placeholder="VD: BN-01"><div class="hint">Nên trùng với mã bên hệ thống nhân sự. Không đổi được sau khi tạo.</div></div>' +
+      '<div class="fld"><label>Tên tàu *</label><input type="text" id="sTen" value="' + esc(s.ten_tau || '') + '"></div>' +
+      '<div class="fld"><label>Số đăng ký</label><input type="text" id="sDk" value="' + esc(s.so_dang_ky || '') + '"></div>' +
+      '<div class="fld"><label>Loại tàu</label><input type="text" id="sLoai" value="' + esc(s.loai_tau || '') + '" placeholder="VD: Du lịch lưu trú"></div>' +
+      '<div class="fld"><label>Người phụ trách</label><select id="sPt">' + opts + '</select><div class="hint">Nhận email nhắc hạn của tàu này.</div></div>' +
+      '<div class="fld"><label>Trạng thái</label><select id="sSt"><option' + (s.trang_thai !== 'Ngừng' ? ' selected' : '') + '>Hoạt động</option><option' + (s.trang_thai === 'Ngừng' ? ' selected' : '') + '>Ngừng</option></select></div>' +
+      '<div class="fld full"><label>Ghi chú</label><textarea id="sNote">' + esc(s.ghi_chu || '') + '</textarea></div>' +
+      '<label class="check full"><input type="checkbox" id="sPub"' + (s.cong_khai ? ' checked' : '') + '> Bật trang công khai cho tàu này (link + mã QR)</label>' +
+      '</form>', '<button class="btn" id="sC">Hủy</button><button class="btn pri" id="sS">Lưu</button>');
+    var el = m.el;
+    $('#sC', el).onclick = m.close;
+    $('#sS', el).onclick = function () {
+      var b = this; b.disabled = true;
+      call('saveShip', { isNew: isNew, ma_tau: isNew ? $('#sMa', el).value : s.ma_tau, ten_tau: $('#sTen', el).value, so_dang_ky: $('#sDk', el).value, loai_tau: $('#sLoai', el).value, nguoi_phu_trach: $('#sPt', el).value, trang_thai: $('#sSt', el).value, ghi_chu: $('#sNote', el).value, cong_khai: $('#sPub', el).checked })
+        .then(function (r) { m.close(); toast('Đã lưu tàu.'); done(r); })
+        .catch(function (e) { b.disabled = false; $('#sfErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+    };
+  });
+}
+
+function parseTable(text) {
+  var lines = text.replace(/\r/g, '').split('\n').filter(function (l) { return l.trim(); });
+  var sep = lines.some(function (l) { return l.indexOf('\t') >= 0; }) ? '\t' : (lines.some(function (l) { return l.indexOf(';') >= 0; }) ? ';' : ',');
+  var rows = lines.map(function (l) { return l.split(sep).map(function (c) { return c.trim().replace(/^"|"$/g, ''); }); });
+  if (rows.length && /m[ãa]\s*t[àa]u|ma_tau|code/i.test(rows[0][0] || '')) rows.shift();
+  return rows.map(function (r) { return { ma_tau: r[0] || '', ten_tau: r[1] || '', so_dang_ky: r[2] || '', loai_tau: r[3] || '', nguoi_phu_trach: r[4] || '' }; });
+}
+
+function importModal(done) {
+  var m = modal('Nhập danh sách tàu từ Excel',
+    '<p class="small muted" style="margin-top:0">Trong Excel, chọn các cột theo đúng thứ tự <b>Mã tàu · Tên tàu · Số đăng ký · Loại tàu · Người phụ trách (tên đăng nhập)</b>, bấm Ctrl+C rồi dán vào ô dưới. Dòng tiêu đề sẽ tự bỏ qua. Tàu đã có mã sẽ được cập nhật.</p>' +
+    '<div class="fld"><textarea id="imT" style="min-height:140px;font-family:monospace" placeholder="BN-01\tBiển Ngọc 01\tQN-1234\tDu lịch\tthuyentruong1"></textarea></div><div id="imP" style="margin-top:12px"></div><div id="imR"></div>',
+    '<button class="btn" id="imC">Đóng</button><button class="btn pri" id="imS" disabled>Nhập</button>', true);
+  var el = m.el, rows = [];
+  $('#imT', el).oninput = function () {
+    rows = parseTable(this.value);
+    $('#imS', el).disabled = !rows.length;
+    $('#imP', el).innerHTML = rows.length ? '<div class="small muted">Xem trước ' + rows.length + ' dòng:</div><div class="tbl-wrap" style="max-height:240px"><table class="tbl"><thead><tr><th>Mã tàu</th><th>Tên tàu</th><th>Số đăng ký</th><th>Loại tàu</th><th>Phụ trách</th></tr></thead><tbody>' +
+      rows.slice(0, 100).map(function (r) { return '<tr><td>' + esc(r.ma_tau) + '</td><td>' + esc(r.ten_tau) + '</td><td>' + esc(r.so_dang_ky) + '</td><td>' + esc(r.loai_tau) + '</td><td>' + esc(r.nguoi_phu_trach) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '';
+  };
+  $('#imC', el).onclick = m.close;
+  $('#imS', el).onclick = function () {
+    var b = this; b.disabled = true; b.textContent = 'Đang nhập…';
+    call('importShips', { rows: rows }).then(function (r) {
+      $('#imR', el).innerHTML = '<div class="card card-b" style="margin-top:12px"><b>Đã thêm ' + r.created + ' tàu, cập nhật ' + r.updated + ' tàu.</b>' + (r.errors.length ? '<ul class="small">' + r.errors.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
+      b.textContent = 'Đã nhập'; done();
+    }).catch(function (e) { b.disabled = false; b.textContent = 'Nhập'; $('#imR', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+  };
+}
+
+/* ---------------- quản trị ---------------- */
+var ADMIN_TABS = [['users', 'Người dùng'], ['ships', 'Tàu'], ['types', 'Loại giấy tờ'], ['remind', 'Nhắc hạn'], ['config', 'Cấu hình'], ['log', 'Nhật ký']];
+
+function viewAdmin(tab) {
+  S.adminTab = tab || S.adminTab || 'users';
+  var main = $('#main');
+  main.innerHTML = '<div class="page-head"><h1>Quản trị</h1></div><div class="tabs">' + ADMIN_TABS.map(function (t) { return '<button data-t="' + t[0] + '" class="' + (t[0] === S.adminTab ? 'on' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><div id="adm">' + loading() + '</div>';
+  $$('.tabs button', main).forEach(function (b) { b.onclick = function () { viewAdmin(b.dataset.t); }; });
+  ({ users: admUsers, ships: admShips, types: admTypes, remind: admRemind, config: admConfig, log: admLog })[S.adminTab]($('#adm'));
+}
+
+function admUsers(box) {
+  Promise.all([call('listUsers', {}), call('listShips', { includeStopped: true })]).then(function (r) {
+    var users = r[0], ships = r[1];
+    var names = {}; ships.forEach(function (s) { names[s.ma_tau] = s.ten_tau; });
+    box.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="muted">' + users.length + ' tài khoản</div><div class="spacer"></div><button class="btn pri" id="uAdd">+ Tạo tài khoản</button></div>' +
+      '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Tàu được giao</th><th>Trạng thái</th><th>Đăng nhập cuối</th></tr></thead><tbody>' +
+      users.map(function (u, i) {
+        var tau = !u.tau || u.tau === '*' ? 'Tất cả' : u.tau.split(',').map(function (m) { return names[m] || m; }).join(', ');
+        return '<tr class="click" data-i="' + i + '"><td><b>' + esc(u.username) + '</b></td><td>' + esc(u.ho_ten) + '<div class="small muted">' + esc(u.email || '') + '</div></td><td>' + esc(u.vai_tro_ten) + '</td><td class="small">' + esc(tau) + '</td><td>' + (u.trang_thai === 'Hoạt động' ? chip('ok', 'Hoạt động') : chip('expired', 'Khóa')) + (u.doi_mk ? ' ' + chip('gray', 'Chờ đổi MK') : '') + '</td><td class="small">' + vnTime(u.dang_nhap_cuoi) + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+    $('#uAdd', box).onclick = function () { userForm(null, ships, function () { admUsers(box); }); };
+    $$('tr[data-i]', box).forEach(function (tr) { tr.onclick = function () { userForm(users[+tr.dataset.i], ships, function () { admUsers(box); }); }; });
+  }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+function userForm(u, ships, done) {
+  var isNew = !u; u = u || { vai_tro: 'viewer', tau: '*', trang_thai: 'Hoạt động' };
+  var all = !u.tau || u.tau === '*';
+  var mine = all ? [] : u.tau.split(',');
+  var m = modal(isNew ? 'Tạo tài khoản' : 'Tài khoản ' + u.username,
+    '<div id="ufErr"></div><form class="form" id="ufF" autocomplete="off">' +
+    '<div class="fld"><label>Tên đăng nhập *</label><input type="text" id="uN" value="' + esc(u.username || '') + '"' + (isNew ? '' : ' disabled') + ' autocapitalize="none"><div class="hint">Chữ thường không dấu, số, dấu chấm. VD: thuyentruong1</div></div>' +
+    '<div class="fld"><label>Họ tên</label><input type="text" id="uH" value="' + esc(u.ho_ten || '') + '"></div>' +
+    '<div class="fld"><label>Email (nhận nhắc hạn)</label><input type="email" id="uE" value="' + esc(u.email || '') + '"></div>' +
+    '<div class="fld"><label>Số điện thoại (Zalo)</label><input type="tel" id="uP" value="' + esc(u.sdt || '') + '"></div>' +
+    '<div class="fld"><label>Vai trò</label><select id="uR"><option value="viewer">Người xem — chỉ xem, tải file</option><option value="editor">Biên tập — thêm, sửa, gia hạn hồ sơ</option><option value="admin">Quản trị — toàn quyền</option></select></div>' +
+    '<div class="fld"><label>Trạng thái</label><select id="uS"><option>Hoạt động</option><option>Khóa</option></select></div>' +
+    '<div class="fld full" id="uTauBox"><label>Tàu được giao</label><label class="check small" style="margin-bottom:6px"><input type="checkbox" id="uAll"' + (all ? ' checked' : '') + '> Tất cả tàu (kể cả tàu thêm sau này)</label>' +
+    '<div class="shiplist" id="uList">' + (ships.length ? ships.map(function (s) { return '<label class="check small"><input type="checkbox" value="' + esc(s.ma_tau) + '"' + (mine.indexOf(s.ma_tau) >= 0 ? ' checked' : '') + '> ' + esc(s.ten_tau) + '</label>'; }).join('') : '<span class="small muted">Chưa có tàu.</span>') + '</div></div>' +
+    '<div class="fld"><label>' + (isNew ? 'Mật khẩu *' : 'Đặt mật khẩu mới') + '</label><input type="text" id="uPw" autocomplete="new-password" placeholder="' + (isNew ? 'Tối thiểu 4 ký tự' : 'Để trống nếu không đổi') + '"></div>' +
+    '<div class="fld" style="align-self:end"><label class="check small"><input type="checkbox" id="uMc" checked> Bắt đổi mật khẩu khi đăng nhập</label></div>' +
+    (!isNew ? '<div class="fld full"><label class="check small"><input type="checkbox" id="uUn"> Mở khóa tạm (nếu tài khoản bị khóa do nhập sai nhiều lần)</label></div>' : '') +
+    '</form>', '<button class="btn" id="uC">Hủy</button><button class="btn pri" id="uSv">Lưu</button>');
+  var el = m.el;
+  $('#uR', el).value = u.vai_tro; $('#uS', el).value = u.trang_thai;
+  var sync = function () { var admin = $('#uR', el).value === 'admin'; $('#uTauBox', el).style.opacity = admin ? .45 : 1; $('#uList', el).style.display = $('#uAll', el).checked || admin ? 'none' : ''; };
+  $('#uR', el).onchange = sync; $('#uAll', el).onchange = sync; sync();
+  $('#uC', el).onclick = m.close;
+  $('#uSv', el).onclick = function () {
+    var b = this; b.disabled = true;
+    var tau = $('#uAll', el).checked ? '*' : $$('#uList input:checked', el).map(function (i) { return i.value; }).join(',');
+    if (!tau && $('#uR', el).value !== 'admin') { b.disabled = false; $('#ufErr', el).innerHTML = '<div class="err">Chọn ít nhất một tàu hoặc "Tất cả tàu".</div>'; return; }
+    call('saveUser', { isNew: isNew, username: isNew ? $('#uN', el).value : u.username, ho_ten: $('#uH', el).value, email: $('#uE', el).value, sdt: $('#uP', el).value, vai_tro: $('#uR', el).value, trang_thai: $('#uS', el).value, tau: tau, password: $('#uPw', el).value, mustChange: $('#uMc', el).checked, unlock: !isNew && $('#uUn', el).checked })
+      .then(function () { m.close(); toast('Đã lưu tài khoản.'); done(); })
+      .catch(function (e) { b.disabled = false; $('#ufErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+  };
+}
+
+function admShips(box) {
+  call('listShips', { includeStopped: true }).then(function (ships) {
+    box.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="muted">' + ships.length + ' tàu</div><div class="spacer"></div><button class="btn" id="sImp">Nhập từ Excel</button><button class="btn pri" id="sAdd">+ Thêm tàu</button></div>' +
+      '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>Mã</th><th>Tên tàu</th><th>Số đăng ký</th><th>Phụ trách</th><th>Trạng thái</th><th>Công khai</th><th>Hồ sơ</th></tr></thead><tbody>' +
+      ships.map(function (s, i) { return '<tr class="click" data-i="' + i + '"><td><b>' + esc(s.ma_tau) + '</b></td><td>' + esc(s.ten_tau) + '</td><td>' + esc(s.so_dang_ky || '') + '</td><td>' + esc(s.nguoi_phu_trach || '—') + '</td><td>' + (s.trang_thai === 'Ngừng' ? chip('gray', 'Ngừng') : chip('ok', 'Hoạt động')) + '</td><td>' + (s.cong_khai ? chip('pub', 'Bật') : '<span class="muted">Tắt</span>') + '</td><td>' + chip(s.overall, null) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
+    $('#sAdd', box).onclick = function () { shipForm(null, function () { admShips(box); }); };
+    $('#sImp', box).onclick = function () { importModal(function () { admShips(box); }); };
+    $$('tr[data-i]', box).forEach(function (tr) { tr.onclick = function () { shipForm(ships[+tr.dataset.i], function () { admShips(box); }); }; });
+  }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+function admTypes(box) {
+  call('listTypes', {}).then(function (types) {
+    S.types = types;
+    box.innerHTML = '<div class="row" style="margin-bottom:12px"><div class="muted">Danh mục giấy phép áp dụng cho mọi tàu. Loại "bắt buộc" mà tàu chưa có sẽ bị báo thiếu.</div><div class="spacer"></div><button class="btn pri" id="tAdd">+ Thêm loại giấy</button></div>' +
+      '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Tên loại giấy</th><th>Thời hạn</th><th>Bắt buộc</th><th>Mốc nhắc (ngày)</th><th>Trạng thái</th></tr></thead><tbody>' +
+      types.map(function (t, i) { return '<tr class="click" data-i="' + i + '"><td>' + t.thu_tu + '</td><td><b>' + esc(t.ten_loai) + '</b><div class="small muted">' + esc(t.ma_loai) + '</div></td><td>' + (t.co_thoi_han ? (t.thoi_han_thang ? t.thoi_han_thang + ' tháng' : 'Có hạn') : 'Vô thời hạn') + '</td><td>' + (t.bat_buoc ? 'Có' : 'Không') + '</td><td>' + (t.co_thoi_han ? esc(t.moc_nhac || 'Mặc định') : '—') + '</td><td>' + (t.trang_thai === 'Ngừng' ? chip('gray', 'Ngừng') : chip('ok', 'Đang dùng')) + '</td></tr>'; }).join('') +
+      '</tbody></table></div>';
+    $('#tAdd', box).onclick = function () { typeForm(null, types.length + 1, function () { admTypes(box); }); };
+    $$('tr[data-i]', box).forEach(function (tr) { tr.onclick = function () { typeForm(types[+tr.dataset.i], 0, function () { admTypes(box); }); }; });
+  }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+function typeForm(t, order, done) {
+  var isNew = !t; t = t || { co_thoi_han: true, bat_buoc: true, thu_tu: order, trang_thai: 'Hoạt động' };
+  var m = modal(isNew ? 'Thêm loại giấy tờ' : 'Sửa loại giấy tờ',
+    '<div id="tfErr"></div><form class="form">' +
+    '<div class="fld full"><label>Tên loại giấy *</label><input type="text" id="tN" value="' + esc(t.ten_loai || '') + '" placeholder="VD: Giấy phép kinh doanh vận tải"></div>' +
+    '<label class="check"><input type="checkbox" id="tH"' + (t.co_thoi_han ? ' checked' : '') + '> Có thời hạn</label>' +
+    '<label class="check"><input type="checkbox" id="tB"' + (t.bat_buoc ? ' checked' : '') + '> Bắt buộc với mọi tàu</label>' +
+    '<div class="fld"><label>Thời hạn thường gặp (tháng)</label><input type="number" min="1" id="tM" value="' + esc(t.thoi_han_thang || '') + '"><div class="hint">Dùng để gợi ý ngày hết hạn.</div></div>' +
+    '<div class="fld"><label>Mốc nhắc riêng (ngày)</label><input type="text" id="tR" value="' + esc(t.moc_nhac || '') + '" placeholder="Để trống = dùng mặc định"><div class="hint">VD: 90,60,30,7</div></div>' +
+    '<div class="fld"><label>Thứ tự hiển thị</label><input type="number" id="tO" value="' + esc(t.thu_tu) + '"></div>' +
+    '<div class="fld"><label>Trạng thái</label><select id="tS"><option' + (t.trang_thai !== 'Ngừng' ? ' selected' : '') + '>Hoạt động</option><option' + (t.trang_thai === 'Ngừng' ? ' selected' : '') + '>Ngừng</option></select><div class="hint">Loại ngừng dùng không bị báo thiếu, hồ sơ cũ vẫn giữ.</div></div>' +
+    '</form>', '<button class="btn" id="tC">Hủy</button><button class="btn pri" id="tSv">Lưu</button>');
+  var el = m.el;
+  $('#tC', el).onclick = m.close;
+  $('#tSv', el).onclick = function () {
+    var b = this; b.disabled = true;
+    call('saveType', { ma_loai: isNew ? '' : t.ma_loai, ten_loai: $('#tN', el).value, co_thoi_han: $('#tH', el).checked, bat_buoc: $('#tB', el).checked, thoi_han_thang: $('#tM', el).value, moc_nhac: $('#tR', el).value, thu_tu: $('#tO', el).value, trang_thai: $('#tS', el).value })
+      .then(function (types) { S.types = types; m.close(); toast('Đã lưu loại giấy.'); done(); })
+      .catch(function (e) { b.disabled = false; $('#tfErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+  };
+}
+
+function admRemind(box) {
+  call('previewReminders', {}).then(function (p) {
+    box.innerHTML = '<div class="card card-b" style="margin-bottom:14px"><div class="row"><div style="flex:1;min-width:260px"><h2>Nhắc hạn tự động</h2><div class="muted small">Hệ thống tự gửi email mỗi sáng. Mỗi giấy chỉ được nhắc một lần ở mỗi mốc; sau khi hết hạn thì nhắc lại theo chu kỳ trong Cấu hình. Gia hạn giấy là dừng nhắc.</div></div>' +
+      '<button class="btn" id="rTest">Gửi email thử cho tôi</button><button class="btn pri" id="rRun">Gửi nhắc ngay</button></div></div>' +
+      '<div class="card"><div class="card-b"><h3>Danh sách nhắc hôm nay (' + vn(p.today) + ')</h3></div>' +
+      (p.items.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tàu</th><th>Giấy tờ</th><th>Hết hạn</th><th>Mốc</th><th>Người nhận</th><th>Đã gửi</th></tr></thead><tbody>' +
+        p.items.map(function (x) { return '<tr><td>' + esc(x.ten_tau) + '</td><td>' + esc(x.ten_loai) + '</td><td>' + vn(x.ngay_het_han) + '</td><td>' + chip(x.days <= 0 ? 'expired' : 'soon', x.label) + '</td><td class="small">' + esc(x.nguoi_nhan.join(', ') || 'Chưa có email') + '</td><td>' + (x.da_gui ? '✓' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Hôm nay không có giấy nào tới mốc nhắc.</div>') + '</div>';
+    $('#rTest', box).onclick = function () { var b = this; b.disabled = true; call('testEmail', {}).then(function (r) { toast('Đã gửi tới ' + r.to + '. Hạn mức còn ' + r.quota + ' email hôm nay.'); }).catch(function (e) { toast(errMsg(e), true); }).then(function () { b.disabled = false; }); };
+    $('#rRun', box).onclick = function () {
+      var b = this; b.disabled = true; b.textContent = 'Đang gửi…';
+      call('runReminders', {}).then(function (r) { toast('Đã gửi ' + r.emails + ' email' + (r.zalo ? ', ' + r.zalo + ' tin Zalo' : '') + (r.errors.length ? '. Lỗi: ' + r.errors.join('; ') : '.'), !!r.errors.length); admRemind(box); })
+        .catch(function (e) { toast(errMsg(e), true); b.disabled = false; b.textContent = 'Gửi nhắc ngay'; });
+    };
+  }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+function admConfig(box) {
+  call('getConfig', {}).then(function (c) {
+    var bool = { zalo_bat: 1 };
+    box.innerHTML = '<div class="card card-b" style="margin-bottom:14px"><h2>Liên kết hệ thống</h2><dl class="kv" style="margin-top:10px">' +
+      '<dt>Giao diện (GitHub Pages)</dt><dd>' + (c.frontUrl ? '<a target="_blank" rel="noopener" href="' + esc(c.frontUrl) + '">' + esc(c.frontUrl) + '</a>' : '—') + '</dd>' +
+      '<dt>API Apps Script</dt><dd>' + (c.appUrl ? '<a target="_blank" rel="noopener" href="' + esc(c.appUrl) + '">' + esc(c.appUrl) + '</a>' : '—') + '</dd>' +
+      '<dt>Cơ sở dữ liệu</dt><dd><a target="_blank" rel="noopener" href="' + esc(c.dbUrl) + '">Mở Google Sheets</a></dd>' +
+      '<dt>Thư mục hồ sơ</dt><dd><a target="_blank" rel="noopener" href="' + esc(c.rootUrl) + '">Mở Google Drive</a></dd>' +
+      '<dt>Email còn gửi được hôm nay</dt><dd>' + (c.mailQuota === null ? '—' : c.mailQuota) + '</dd><dt>Phiên bản</dt><dd>' + esc(c.version) + '</dd></dl></div>' +
+      '<div class="card card-b" style="margin-bottom:14px" id="ikCard"><h2>Biểu tượng logo trên màn hình chính điện thoại</h2>' +
+      '<p class="muted" style="margin:8px 0 0">Mở <b>' + esc(c.frontUrl || 'link GitHub Pages') + '</b> trên điện thoại. ' +
+      'iPhone (Safari): <b>Chia sẻ → Thêm vào MH chính</b>. Android (Chrome): <b>⋮ → Thêm vào màn hình chính</b>. Biểu tượng cánh buồm Biển Ngọc sẽ hiện ngay.</p></div>' +
+      '<div class="card card-b"><div id="cfErr"></div><form class="form" id="cfF">' +
+      c.items.map(function (it) {
+        return bool[it.khoa] ? '<label class="check full"><input type="checkbox" data-k="' + it.khoa + '"' + (String(it.gia_tri).toUpperCase() === 'TRUE' ? ' checked' : '') + '> ' + esc(it.mo_ta) + '</label>' :
+          '<div class="fld"><label>' + esc(it.mo_ta) + '</label><input type="text" data-k="' + it.khoa + '" value="' + esc(it.gia_tri) + '"></div>';
+      }).join('') +
+      '<div class="fld full"><h3 style="margin-top:8px">Khóa bí mật Zalo</h3><div class="hint">Chỉ cần khi dùng Zalo ZNS. Giá trị được cất riêng, không hiện lại sau khi lưu.</div></div>' +
+      ['ZALO_SECRET_KEY', 'ZALO_REFRESH_TOKEN', 'ZALO_ACCESS_TOKEN'].map(function (k) { return '<div class="fld"><label>' + k + (c.secrets[k] ? ' <span class="chip ok">Đã có</span>' : '') + '</label><input type="password" data-s="' + k + '" placeholder="' + (c.secrets[k] ? 'Để trống nếu không đổi' : '') + '"></div>'; }).join('') +
+      '</form><div class="row" style="margin-top:14px"><div class="spacer"></div><button class="btn pri" id="cfS">Lưu cấu hình</button></div></div>';
+    $('#cfS', box).onclick = function () {
+      var b = this; b.disabled = true;
+      var values = {}, secrets = {};
+      $$('[data-k]', box).forEach(function (i) { values[i.dataset.k] = i.type === 'checkbox' ? (i.checked ? 'TRUE' : 'FALSE') : i.value; });
+      $$('[data-s]', box).forEach(function (i) { if (i.value) secrets[i.dataset.s] = i.value; });
+      call('saveConfig', { values: values, secrets: secrets }).then(function () { toast('Đã lưu cấu hình.'); admConfig(box); })
+        .catch(function (e) { b.disabled = false; $('#cfErr', box).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+    };
+  }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+function admLog(box) {
+  call('getLog', { limit: 300 }).then(function (rows) {
+    box.innerHTML = '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hành động</th><th>Đối tượng</th><th>Chi tiết</th></tr></thead><tbody>' +
+      (rows.map(function (r) { return '<tr><td class="nowrap small">' + vnTime(r.thoi_gian) + '</td><td>' + esc(r.username) + '</td><td>' + esc(r.hanh_dong.replace(/_/g, ' ')) + '</td><td class="small">' + esc(r.doi_tuong) + '</td><td class="small">' + esc(r.chi_tiet) + '</td></tr>'; }).join('') || '<tr><td colspan="5" class="muted">Chưa có nhật ký.</td></tr>') + '</tbody></table></div>';
+  }).catch(function (e) { box.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+/* ---------------- trang công khai ---------------- */
+function renderPublic() {
+  $('#app').innerHTML = '<div class="pub-head">' + LOGO + '</div><div id="pub">' + loading() + '</div>';
+  call('publicShip', { token: BOOT.publicToken }).then(function (d) {
+    var docs = d.docs.map(function (x) {
+      return '<div class="card card-b"><div class="row"><h3>' + esc(x.ten_loai) + '</h3><div class="spacer"></div>' + chip(x.status, x.status === 'ok' ? (x.ngay_het_han ? 'Còn hạn' : 'Vô thời hạn') : x.status_label) + '</div>' +
+        '<div class="meta muted small" style="display:flex;gap:16px;flex-wrap:wrap;margin-top:4px">' + (x.so_hieu ? '<span>Số: <b>' + esc(x.so_hieu) + '</b></span>' : '') + (x.co_quan_cap ? '<span>Cơ quan cấp: <b>' + esc(x.co_quan_cap) + '</b></span>' : '') +
+        '<span>Ngày cấp: <b>' + vn(x.ngay_cap) + '</b></span><span>Hết hạn: <b>' + (x.ngay_het_han ? vn(x.ngay_het_han) : 'Không thời hạn') + '</b></span></div>' +
+        '<div class="files">' + x.files.map(function (f, i) { return '<button class="fbtn" data-doc="' + esc(x.id) + '" data-file="' + esc(f.id) + '">' + (/pdf/.test(f.mime) ? '📄 Xem PDF' : '🖼️ Xem ảnh') + (x.files.length > 1 ? ' ' + (i + 1) : '') + '</button>'; }).join('') + '</div></div>';
+    }).join('');
+    $('#pub').innerHTML = '<div class="pub-ship"><div class="muted small">HỒ SƠ TÀU</div><h1>' + esc(d.ship.ten_tau) + '</h1><div class="muted">' + esc([d.ship.so_dang_ky ? 'Số đăng ký ' + d.ship.so_dang_ky : '', d.ship.loai_tau].filter(String).join(' · ')) + '</div><div class="small muted" style="margin-top:4px">Tình trạng tính đến ngày ' + vn(d.today) + '</div></div>' +
+      '<div class="pub-list">' + (docs || '<div class="card empty">Chưa có giấy tờ nào được công khai.</div>') + '</div><div class="foot">© Biển Ngọc Cruises · Hạ Long, Việt Nam</div>';
+    var byId = {}; d.docs.forEach(function (x) { byId[x.id] = x; });
+    $$('[data-file]').forEach(function (b) { b.onclick = function () { var x = byId[b.dataset.doc]; openViewer(x.files, b.dataset.file, function (fid) { return call('publicFile', { token: BOOT.publicToken, fileId: fid }); }, x.ten_loai + ' · ' + d.ship.ten_tau); }; });
+  }).catch(function (e) { $('#pub').innerHTML = '<div class="pub-ship"><h1>Không mở được trang</h1><p class="muted">' + esc(errMsg(e)) + '</p></div>'; });
+}
+
+/* ---------------- khởi động ---------------- */
+if (BOOT.web && !BOOT.apiUrl) {
+  $('#app').innerHTML = '<div class="login-wrap"><div class="card login"><div class="logo-big">' + LOGO + '</div><h1>Chưa nối với máy chủ</h1><p class="muted" style="text-align:center">Cần điền link ứng dụng web Apps Script vào file <b>web/config.js</b> trong kho GitHub.</p></div></div>';
+} else if (!BOOT.ready) {
+  $('#app').innerHTML = '<div class="login-wrap"><div class="card login"><div class="logo-big">' + LOGO + '</div><h1>Hệ thống chưa được cài đặt</h1><p class="muted" style="text-align:center">Quản trị viên cần mở trình soạn thảo Apps Script và chạy hàm <b>setup</b> một lần.</p></div></div>';
+} else if (BOOT.mode === 'public') {
+  renderPublic();
+} else {
+  S.token = loadToken();
+  if (S.token) { $('#app').innerHTML = loading('Đang mở…'); start(); } else renderLogin();
+}
+
+window.__app = { S: S, go: go };
+})();
+</script>
+</body>
+</html>
