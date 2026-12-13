@@ -150,3 +150,21 @@ test('GitHub Pages: báo rõ khi mất kết nối máy chủ và khi chưa đi�
   } finally { s2.close(); }
   assert.deepEqual(errors, []);
 });
+
+test('GitHub Pages: thao tác chỉ đọc tự thử lại khi Google tạm lỗi mạng', async () => {
+  const { ctx, p } = await newPage();
+  await p.goto(srv.webUrl);
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForSelector('.stats');
+  let fails = 0;
+  await p.route('**/macros/s/TEST/exec', (r) => {
+    if ((r.request().postData() || '').includes('"listShips"') && fails < 2) { fails++; return r.abort('failed'); }
+    return r.continue();
+  });
+  await p.click('.nav button[data-v=ships]');
+  await p.waitForSelector('.ship[data-ship="BN-01"]', { timeout: 15000 });
+  assert.equal(fails, 2);
+  await ctx.close();
+  errors = errors.filter((e) => !/Failed to load resource/.test(e));
+  assert.deepEqual(errors, []);
+});

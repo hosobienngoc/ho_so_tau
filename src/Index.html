@@ -292,8 +292,16 @@ function rawCall(action, payload) {
       .api(S.token, action, JSON.stringify(payload || {}));
   });
 }
+/* Thao tác chỉ đọc: nếu mạng chập chờn hoặc Google tạm báo bận thì tự thử lại, không lo ghi trùng. */
+var READ_ONLY = { me: 1, dashboard: 1, listShips: 1, getShip: 1, getFile: 1, listTypes: 1, listUsers: 1, getConfig: 1, getLog: 1, previewReminders: 1, publicShip: 1, publicFile: 1, getAsset: 1 };
+function callRetry(action, payload, left) {
+  return rawCall(action, payload).catch(function (e) {
+    if (!BOOT.apiUrl || !READ_ONLY[action] || left <= 0 || navigator.onLine === false) throw e;
+    return new Promise(function (ok) { setTimeout(ok, (3 - left) * 1200 + 600); }).then(function () { return callRetry(action, payload, left - 1); });
+  });
+}
 function call(action, payload) {
-  return rawCall(action, payload).then(function (raw) {
+  return callRetry(action, payload, 2).then(function (raw) {
     var r; try { r = JSON.parse(raw); } catch (e) { throw { error: 'Phản hồi không hợp lệ từ máy chủ.' }; }
     if (r.ok) return r.data;
     if (r.code === 'AUTH' && action !== 'login') { clearToken(); renderLogin(r.error); }
