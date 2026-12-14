@@ -55,7 +55,7 @@ const mod = (p) => require.resolve(p, { paths: [ROOT] });
     'var api = String(C.apiUrl || "").trim();' +
     'if (!/^https:\\/\\/script\\.google\\.com\\/(a\\/macros\\/[A-Za-z0-9.\\-]+|macros)\\/s\\/[A-Za-z0-9_\\-]+\\/exec$/.test(api) && !/^http:\\/\\/localhost(:\\d+)?\\//.test(api)) api = "";' +
     'return { mode: q.get("p") ? "public" : "app", publicToken: clean(q.get("p")), openShip: clean(q.get("tau")), appUrl: base, frontUrl: base,' +
-    ' name: C.name || "Hồ sơ tàu Biển Ngọc", ready: true, web: true, apiUrl: api };' +
+    ' name: C.name || "Hồ sơ tàu Biển Ngọc", ready: true, web: true, apiUrl: api, build: "__BUILD__" };' +
     '})()';
   const webHead = [
     '<title>Hồ sơ tàu Biển Ngọc</title>',
@@ -73,6 +73,10 @@ const mod = (p) => require.resolve(p, { paths: [ROOT] });
     .replace('/*BOOT*/<?!= boot ?>/*END_BOOT*/', () => webBoot)
     .replace('<base target="_top">\n', '');
   if (/<\?|\?>/.test(webHtml)) throw new Error('web/index.html còn thẻ mẫu Apps Script');
+  // Mã phiên bản: trang tự so với version.json để tải lại khi điện thoại còn giữ bản cũ
+  const build = require('crypto').createHash('sha256').update(webHtml).digest('hex').slice(0, 12);
+  webHtml = webHtml.replace('__BUILD__', build);
+  fs.writeFileSync(path.join(webOut, 'version.json'), JSON.stringify({ build }) + '\n');
   fs.writeFileSync(path.join(webOut, 'index.html'), webHtml);
   for (const f of ['config.js', 'manifest.webmanifest']) fs.copyFileSync(path.join(ROOT, 'web', f), path.join(webOut, f));
   for (const f of ['apple-touch-icon.png', 'icon-192.png', 'icon-512.png']) fs.copyFileSync(path.join(ROOT, 'assets', f), path.join(webOut, f));
