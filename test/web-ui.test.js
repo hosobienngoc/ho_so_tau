@@ -332,3 +332,24 @@ test('GitHub Pages: bấm giấy cần gia hạn ở Tổng quan mở thẳng ch
   await ctx.close();
   assert.deepEqual(errors, []);
 });
+
+test('GitHub Pages: điện thoại còn giữ trang cũ thì tự tải bản mới một lần (không lặp)', async () => {
+  const { ctx, p } = await newPage({ viewport: { width: 400, height: 800 } });
+  const cur = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'dist', 'web', 'version.json'), 'utf8')).build;
+  await p.goto(srv.webUrl + '?tau=BN-01');
+  await p.waitForSelector('#loginF');
+  assert.equal(new URL(p.url()).searchParams.get('v'), null, 'cùng phiên bản thì không tải lại');
+  let hits = 0;
+  await p.route('**/version.json*', (r) => { hits++; r.fulfill({ contentType: 'application/json', body: JSON.stringify({ build: 'moi123' }) }); });
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await p.waitForURL(/v=moi123/);
+  const u = new URL(p.url());
+  assert.equal(u.searchParams.get('tau'), 'BN-01', 'giữ tham số cũ');
+  await p.waitForSelector('#loginF');
+  await p.waitForTimeout(500);
+  assert.ok(hits >= 2);
+  assert.match(p.url(), /v=moi123/);
+  assert.notEqual(cur, 'moi123');
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});

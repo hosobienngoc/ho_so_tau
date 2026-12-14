@@ -1419,6 +1419,23 @@ function renderPublic() {
 }
 
 /* ---------------- khởi động ---------------- */
+// Trên GitHub Pages: điện thoại hay giữ bản trang cũ trong bộ nhớ đệm. Khi có bản mới thì tự tải lại một lần.
+function checkUpdate() {
+  if (!BOOT.web || !BOOT.build || !window.fetch) return;
+  fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : {}; }).then(function (v) {
+    if (!v || !v.build || v.build === BOOT.build) return;
+    var key = 'hst_upd_' + v.build;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch (e) { return; }
+    if ($('.modal-bg') || $('.viewer')) { try { sessionStorage.removeItem(key); } catch (e) {} return; } // đang nhập liệu: để lần sau
+    var q = new URLSearchParams(location.search); q.set('v', v.build);
+    location.replace(location.pathname + '?' + q.toString() + location.hash);
+  }).catch(function () {});
+}
+if (BOOT.web) {
+  checkUpdate();
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkUpdate(); });
+  setInterval(checkUpdate, 30 * 60 * 1000);
+}
 if (BOOT.web && !BOOT.apiUrl) {
   $('#app').innerHTML = '<div class="login-wrap"><div class="card login"><div class="logo-big">' + LOGO + '</div><h1>Chưa nối với máy chủ</h1><p class="muted" style="text-align:center">Cần điền link ứng dụng web Apps Script vào file <b>web/config.js</b> trong kho GitHub.</p></div></div>';
 } else if (!BOOT.ready) {
