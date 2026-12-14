@@ -1353,7 +1353,7 @@ function admUsers(box) {
       '<div class="card tbl-wrap"><table class="tbl"><thead><tr><th>Tên đăng nhập</th><th>Họ tên</th><th>Vai trò</th><th>Tàu được giao</th><th>Trạng thái</th><th>Đăng nhập cuối</th></tr></thead><tbody>' +
       users.map(function (u, i) {
         var tau = !u.tau || u.tau === '*' ? 'Tất cả' : u.tau.split(',').map(function (m) { return names[m] || m; }).join(', ');
-        return '<tr class="click" data-i="' + i + '"><td><b>' + esc(u.username) + '</b></td><td>' + esc(u.ho_ten) + '<div class="small muted">' + esc(u.email || '') + '</div></td><td>' + esc(u.vai_tro_ten) + '</td><td class="small">' + esc(tau) + '</td><td>' + (u.trang_thai === 'Hoạt động' ? chip('ok', 'Hoạt động') : chip('expired', 'Khóa')) + (u.doi_mk ? ' ' + chip('gray', 'Chờ đổi MK') : '') + '</td><td class="small">' + vnTime(u.dang_nhap_cuoi) + '</td></tr>';
+        return '<tr class="click" data-i="' + i + '"><td><b>' + esc(u.username) + '</b>' + (u.zalo ? ' ' + chip('ok', 'Zalo') : '') + '</td><td>' + esc(u.ho_ten) + '<div class="small muted">' + esc(u.email || '') + '</div></td><td>' + esc(u.vai_tro_ten) + '</td><td class="small">' + esc(tau) + '</td><td>' + (u.trang_thai === 'Hoạt động' ? chip('ok', 'Hoạt động') : chip('expired', 'Khóa')) + (u.doi_mk ? ' ' + chip('gray', 'Chờ đổi MK') : '') + '</td><td class="small">' + vnTime(u.dang_nhap_cuoi) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     $('#uAdd', box).onclick = function () { userForm(null, ships, function () { admUsers(box); }); };
     $$('tr[data-i]', box).forEach(function (tr) { tr.onclick = function () { userForm(users[+tr.dataset.i], ships, function () { admUsers(box); }); }; });
@@ -1369,7 +1369,11 @@ function userForm(u, ships, done) {
     '<div class="fld"><label>Tên đăng nhập *</label><input type="text" id="uN" value="' + esc(u.username || '') + '"' + (isNew ? '' : ' disabled') + ' autocapitalize="none"><div class="hint">Chữ thường không dấu, số, dấu chấm. VD: thuyentruong1</div></div>' +
     '<div class="fld"><label>Họ tên</label><input type="text" id="uH" value="' + esc(u.ho_ten || '') + '"></div>' +
     '<div class="fld"><label>Email (nhận nhắc hạn)</label><input type="email" id="uE" value="' + esc(u.email || '') + '"></div>' +
-    '<div class="fld"><label>Số điện thoại (Zalo)</label><input type="tel" id="uP" value="' + esc(u.sdt || '') + '"></div>' +
+    '<div class="fld"><label>Số điện thoại</label><input type="tel" id="uP" value="' + esc(u.sdt || '') + '"></div>' +
+    '<div class="fld full"><label>Zalo nhận nhắc hạn</label><div class="row" style="gap:8px"><select id="uZ" style="flex:1;min-width:200px">' +
+      (u.zalo ? '<option value="__keep">Đã liên kết: ' + esc(u.zalo_ten || 'Zalo') + '</option><option value="">Bỏ liên kết Zalo</option>' : '<option value="__keep">Chưa liên kết</option>') +
+      '</select><button type="button" class="btn" id="uZL">Tải người đã nhắn bot</button></div>' +
+      '<div class="hint" id="uZH">Nhân viên mở Zalo, nhắn một tin bất kỳ cho bot của công ty, rồi bấm "Tải người đã nhắn bot" và chọn đúng tên Zalo của họ.</div></div>' +
     '<div class="fld"><label>Vai trò</label><select id="uR"><option value="viewer">Người xem — chỉ xem, tải file</option><option value="editor">Biên tập — thêm, sửa, gia hạn hồ sơ</option><option value="admin">Quản trị — toàn quyền</option></select></div>' +
     '<div class="fld"><label>Trạng thái</label><select id="uS"><option>Hoạt động</option><option>Khóa</option></select></div>' +
     '<div class="fld full" id="uTauBox"><label>Tàu được giao</label><label class="check small" style="margin-bottom:6px"><input type="checkbox" id="uAll"' + (all ? ' checked' : '') + '> Tất cả tàu (kể cả tàu thêm sau này)</label>' +
@@ -1383,11 +1387,22 @@ function userForm(u, ships, done) {
   var sync = function () { var admin = $('#uR', el).value === 'admin'; $('#uTauBox', el).style.opacity = admin ? .45 : 1; $('#uList', el).style.display = $('#uAll', el).checked || admin ? 'none' : ''; };
   $('#uR', el).onchange = sync; $('#uAll', el).onchange = sync; sync();
   $('#uC', el).onclick = m.close;
+  $('#uZL', el).onclick = function () {
+    var b = this; b.disabled = true; b.textContent = 'Đang tải…';
+    call('zaloPending', {}).then(function (r) {
+      var sel = $('#uZ', el);
+      $$('option[data-z]', sel).forEach(function (o) { sel.removeChild(o); });
+      r.cho.forEach(function (c) { var o = document.createElement('option'); o.value = c.id; o.dataset.z = '1'; o.textContent = 'Liên kết với: ' + c.ten + (c.nhom ? ' (nhóm)' : '') + ' — nhắn lúc ' + vnTime(c.luc); sel.appendChild(o); });
+      if (r.cho.length) sel.value = r.cho[0].id;
+      $('#uZH', el).innerHTML = r.loi ? '<span style="color:#b3261e">' + esc(r.loi) + '</span>' : (r.cho.length ? 'Chọn đúng tên Zalo của người này rồi bấm Lưu. Bot sẽ nhắn xác nhận cho họ.' : 'Chưa có ai mới nhắn cho bot. Nhờ nhân viên nhắn một tin cho bot rồi bấm tải lại.');
+    }).catch(function (e) { $('#uZH', el).innerHTML = '<span style="color:#b3261e">' + esc(errMsg(e)) + '</span>'; })
+      .then(function () { b.disabled = false; b.textContent = 'Tải lại'; });
+  };
   $('#uSv', el).onclick = function () {
     var b = this; b.disabled = true;
     var tau = $('#uAll', el).checked ? '*' : $$('#uList input:checked', el).map(function (i) { return i.value; }).join(',');
     if (!tau && $('#uR', el).value !== 'admin') { b.disabled = false; $('#ufErr', el).innerHTML = '<div class="err">Chọn ít nhất một tàu hoặc "Tất cả tàu".</div>'; return; }
-    call('saveUser', { isNew: isNew, username: isNew ? $('#uN', el).value : u.username, ho_ten: $('#uH', el).value, email: $('#uE', el).value, sdt: $('#uP', el).value, vai_tro: $('#uR', el).value, trang_thai: $('#uS', el).value, tau: tau, password: $('#uPw', el).value, mustChange: $('#uMc', el).checked, unlock: !isNew && $('#uUn', el).checked })
+    call('saveUser', { isNew: isNew, username: isNew ? $('#uN', el).value : u.username, ho_ten: $('#uH', el).value, email: $('#uE', el).value, sdt: $('#uP', el).value, vai_tro: $('#uR', el).value, trang_thai: $('#uS', el).value, tau: tau, password: $('#uPw', el).value, mustChange: $('#uMc', el).checked, unlock: !isNew && $('#uUn', el).checked, zalo_id: $('#uZ', el).value === '__keep' ? undefined : $('#uZ', el).value })
       .then(function () { m.close(); toast('Đã lưu tài khoản.'); done(); })
       .catch(function (e) { b.disabled = false; $('#ufErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
   };
@@ -1441,12 +1456,13 @@ function typeForm(t, order, done) {
 
 function admRemind(box) {
   call('previewReminders', {}).then(function (p) {
-    box.innerHTML = '<div class="card card-b" style="margin-bottom:14px"><div class="row"><div style="flex:1;min-width:260px"><h2>Nhắc hạn tự động</h2><div class="muted small">Hệ thống tự gửi email mỗi sáng. Mỗi giấy chỉ được nhắc một lần ở mỗi mốc; sau khi hết hạn thì nhắc lại theo chu kỳ trong Cấu hình. Gia hạn giấy là dừng nhắc.</div></div>' +
-      '<button class="btn" id="rTest">Gửi email thử cho tôi</button><button class="btn pri" id="rRun">Gửi nhắc ngay</button></div></div>' +
+    box.innerHTML = '<div class="card card-b" style="margin-bottom:14px"><div class="row"><div style="flex:1;min-width:260px"><h2>Nhắc hạn tự động</h2><div class="muted small">Hệ thống tự gửi email (và Zalo nếu đã bật) mỗi sáng. Mỗi giấy chỉ được nhắc một lần ở mỗi mốc; sau khi hết hạn thì nhắc lại theo chu kỳ trong Cấu hình. Gia hạn giấy là dừng nhắc.</div></div>' +
+      '<button class="btn" id="rTest">Gửi email thử cho tôi</button><button class="btn" id="rZalo">Gửi Zalo thử cho tôi</button><button class="btn pri" id="rRun">Gửi nhắc ngay</button></div></div>' +
       '<div class="card"><div class="card-b"><h3>Danh sách nhắc hôm nay (' + vn(p.today) + ')</h3></div>' +
       (p.items.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tàu</th><th>Giấy tờ</th><th>Hết hạn</th><th>Mốc</th><th>Người nhận</th><th>Đã gửi</th></tr></thead><tbody>' +
-        p.items.map(function (x) { return '<tr><td>' + esc(x.ten_tau) + '</td><td>' + esc(x.ten_loai) + '</td><td>' + vn(x.ngay_het_han) + '</td><td>' + chip(x.days <= 0 ? 'expired' : 'soon', x.label) + '</td><td class="small">' + esc(x.nguoi_nhan.join(', ') || 'Chưa có email') + '</td><td>' + (x.da_gui ? '✓' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Hôm nay không có giấy nào tới mốc nhắc.</div>') + '</div>';
+        p.items.map(function (x) { return '<tr><td>' + esc(x.ten_tau) + '</td><td>' + esc(x.ten_loai) + '</td><td>' + vn(x.ngay_het_han) + '</td><td>' + chip(x.days <= 0 ? 'expired' : 'soon', x.label) + '</td><td class="small">' + esc(x.nguoi_nhan.join(', ') || 'Chưa có email') + (x.nguoi_nhan_zalo && x.nguoi_nhan_zalo.length ? '<div>Zalo: ' + esc(x.nguoi_nhan_zalo.join(', ')) + '</div>' : '') + '</td><td>' + (x.da_gui ? '✓' : '') + (x.da_gui_zalo ? ' <span class="small muted">Zalo ✓</span>' : '') + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="empty">Hôm nay không có giấy nào tới mốc nhắc.</div>') + '</div>';
     $('#rTest', box).onclick = function () { var b = this; b.disabled = true; call('testEmail', {}).then(function (r) { toast('Đã gửi tới ' + r.to + '. Hạn mức còn ' + r.quota + ' email hôm nay.'); }).catch(function (e) { toast(errMsg(e), true); }).then(function () { b.disabled = false; }); };
+    $('#rZalo', box).onclick = function () { var b = this; b.disabled = true; call('testZalo', {}).then(function (r) { toast(r.sent ? 'Bot "' + r.bot + '" đã gửi tin thử vào Zalo của bạn.' : 'Bot "' + r.bot + '" hoạt động. Tài khoản của bạn chưa liên kết Zalo: nhắn cho bot rồi chọn trong mục Người dùng.'); }).catch(function (e) { toast(errMsg(e), true); }).then(function () { b.disabled = false; }); };
     $('#rRun', box).onclick = function () {
       var b = this; b.disabled = true; b.textContent = 'Đang gửi…';
       call('runReminders', {}).then(function (r) { toast('Đã gửi ' + r.emails + ' email' + (r.zalo ? ', ' + r.zalo + ' tin Zalo' : '') + (r.errors.length ? '. Lỗi: ' + r.errors.join('; ') : '.'), !!r.errors.length); admRemind(box); })
@@ -1457,7 +1473,8 @@ function admRemind(box) {
 
 function admConfig(box) {
   call('getConfig', {}).then(function (c) {
-    var bool = { zalo_bat: 1 };
+    var bool = { zalo_bat: 1, zalo_bot_bat: 1 };
+    var secretFld = function (k) { return '<div class="fld"><label>' + k + (c.secrets[k] ? ' <span class="chip ok">Đã có</span>' : '') + '</label><input type="password" data-s="' + k + '" autocomplete="off" placeholder="' + (c.secrets[k] ? 'Để trống nếu không đổi' : '') + '"></div>'; };
     box.innerHTML = '<div class="card card-b" style="margin-bottom:14px"><h2>Liên kết hệ thống</h2><dl class="kv" style="margin-top:10px">' +
       '<dt>Giao diện (GitHub Pages)</dt><dd>' + (c.frontUrl ? '<a target="_blank" rel="noopener" href="' + esc(c.frontUrl) + '">' + esc(c.frontUrl) + '</a>' : '—') + '</dd>' +
       '<dt>API Apps Script</dt><dd>' + (c.appUrl ? '<a target="_blank" rel="noopener" href="' + esc(c.appUrl) + '">' + esc(c.appUrl) + '</a>' : '—') + '</dd>' +
@@ -1472,8 +1489,10 @@ function admConfig(box) {
         return bool[it.khoa] ? '<label class="check full"><input type="checkbox" data-k="' + it.khoa + '"' + (String(it.gia_tri).toUpperCase() === 'TRUE' ? ' checked' : '') + '> ' + esc(it.mo_ta) + '</label>' :
           '<div class="fld"><label>' + esc(it.mo_ta) + '</label><input type="text" data-k="' + it.khoa + '" value="' + esc(it.gia_tri) + '"></div>';
       }).join('') +
-      '<div class="fld full"><h3 style="margin-top:8px">Khóa bí mật Zalo</h3><div class="hint">Chỉ cần khi dùng Zalo ZNS. Giá trị được cất riêng, không hiện lại sau khi lưu.</div></div>' +
-      ['ZALO_SECRET_KEY', 'ZALO_REFRESH_TOKEN', 'ZALO_ACCESS_TOKEN'].map(function (k) { return '<div class="fld"><label>' + k + (c.secrets[k] ? ' <span class="chip ok">Đã có</span>' : '') + '</label><input type="password" data-s="' + k + '" placeholder="' + (c.secrets[k] ? 'Để trống nếu không đổi' : '') + '"></div>'; }).join('') +
+      '<div class="fld full"><h3 style="margin-top:8px">Zalo Bot (miễn phí)</h3><div class="hint">Dán Bot Token mà Zalo gửi về khi tạo bot (dạng 1234567890:Abc…). Giá trị được cất riêng, không hiện lại sau khi lưu.</div></div>' +
+      secretFld('ZALO_BOT_TOKEN') +
+      '<div class="fld full"><h3 style="margin-top:8px">Khóa bí mật Zalo ZNS (trả phí, không bắt buộc)</h3><div class="hint">Chỉ cần khi dùng Zalo ZNS qua OA doanh nghiệp.</div></div>' +
+      ['ZALO_SECRET_KEY', 'ZALO_REFRESH_TOKEN', 'ZALO_ACCESS_TOKEN'].map(secretFld).join('') +
       '</form><div class="row" style="margin-top:14px"><div class="spacer"></div><button class="btn pri" id="cfS">Lưu cấu hình</button></div></div>';
     $('#cfS', box).onclick = function () {
       var b = this; b.disabled = true;
