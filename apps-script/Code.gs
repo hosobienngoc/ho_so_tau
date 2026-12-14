@@ -487,6 +487,7 @@ var HANDLERS = {
   deleteDoc: { write: true, fn: hDeleteDoc_ },
   getFile: { fn: hGetFile_ },
   listTypes: { fn: hListTypes_ },
+  readDates: { fn: hReadDates_ },
   // quản trị
   saveShip: { admin: true, write: true, fn: hSaveShip_ },
   importShips: { admin: true, write: true, fn: hImportShips_ },
@@ -931,6 +932,163 @@ function hGetFile_(u, p) {
   mustSee_(u, doc.ma_tau);
   var meta = parseFiles_(doc.files).filter(function (f) { return f.id === fid; })[0];
   return fileOut_(fid, meta);
+}
+
+/* ============================================================
+ * TỰ ĐỌC NGÀY CẤP / NGÀY HẾT HẠN TỪ FILE (OCR của Google Drive, miễn phí)
+ * ============================================================ */
+
+var OCR_MAX_BYTES = 10 * 1024 * 1024;
+
+/** p.text: chữ có sẵn (PDF có lớp chữ); p.file: {name, mime, data(base64)} ảnh hoặc PDF để Google Drive đọc chữ. */
+function hReadDates_(u, p) {
+  if (u.vai_tro === 'viewer') fail_('Bạn không có quyền thêm hồ sơ.', 'FORBIDDEN');
+  var text = String(p.text || '').slice(0, 60000), source = 'text';
+  var found = text ? parseDocDates_(text, today_()) : null;
+  if ((!found || !found.ngay_het_han) && p.file && p.file.data) {
+    var mime = String(p.file.mime || '');
+    if (!/^(application\/pdf|image\/(jpeg|png|webp|gif))$/.test(mime)) fail_('Chỉ đọc được ảnh JPG/PNG hoặc PDF.');
+    var bytes = Utilities.base64Decode(p.file.data);
+    if (bytes.length > OCR_MAX_BYTES) fail_('File quá lớn để đọc tự động.');
+    var ocr = ocrText_(bytes, mime, p.file.name || 'giay-to');
+    text = (text ? text + '\n' : '') + ocr;
+    source = 'ocr';
+    found = parseDocDates_(text, today_());
+  }
+  found = found || parseDocDates_('', today_());
+  found.source = source;
+  found.preview = text.replace(/\s+/g, ' ').trim().slice(0, 400);
+  return found;
+}
+
+/** Tải file lên Drive dưới dạng Google Docs (Drive tự nhận dạng chữ), lấy chữ ra rồi xóa ngay bản tạm. */
+function ocrText_(bytes, mime, name) {
+  var tok = ScriptApp.getOAuthToken();
+  var auth = { Authorization: 'Bearer ' + tok };
+  var boundary = 'hst' + Utilities.getUuid().replace(/-/g, '');
+  var meta = { name: 'tam-doc-chu-' + safeName_(name), mimeType: 'application/vnd.google-apps.document' };
+  var root = prop_('ROOT_FOLDER_ID'); if (root) meta.parents = [root];
+  var head = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + boundary + '\r\nContent-Type: ' + mime + '\r\n\r\n';
+  var tail = '\r\n--' + boundary + '--';
+  var payload = Utilities.newBlob(head).getBytes().concat(bytes, Utilities.newBlob(tail).getBytes());
+  var up = UrlFetchApp.fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&ocrLanguage=vi&fields=id', {
+    method: 'post', contentType: 'multipart/related; boundary=' + boundary, payload: payload, headers: auth, muteHttpExceptions: true
+  });
+  if (up.getResponseCode() >= 300) {
+    var msg = up.getContentText();
+    if (/has not been used|is disabled|accessNotConfigured/i.test(msg)) fail_('Chưa bật dịch vụ Drive API cho Apps Script (cần cập nhật appsscript.json mới).', 'OCR_SETUP');
+    fail_('Google không đọc được file này (mã ' + up.getResponseCode() + ').', 'OCR_FAIL');
+  }
+  var id = JSON.parse(up.getContentText()).id;
+  try {
+    var ex = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text%2Fplain', { headers: auth, muteHttpExceptions: true });
+    if (ex.getResponseCode() >= 300) fail_('Không lấy được chữ từ file (mã ' + ex.getResponseCode() + ').', 'OCR_FAIL');
+    return ex.getContentText();
+  } finally {
+    try { UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id, { method: 'delete', headers: auth, muteHttpExceptions: true }); } catch (e) { /* bản tạm */ }
+  }
+}
+
+/* Bỏ dấu tiếng Việt từng ký tự (giữ nguyên độ dài chuỗi để vị trí khớp với bản gốc). */
+function foldVi_(s) {
+  var out = '';
+  for (var i = 0; i < s.length; i++) {
+    var c = s.charAt(i), f = c.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    if (c === 'đ') f = 'd'; else if (c === 'Đ') f = 'D';
+    out += f.length === 1 ? f : c;
+  }
+  return out.toLowerCase();
+}
+
+var MONTHS_EN_ = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+var EXPIRY_KW_ = ['ngay het han', 'het han', 'het hieu luc', 'co gia tri den', 'gia tri den', 'co hieu luc den', 'hieu luc den', 'co gia tri su dung den', 'han su dung', 'han dang kiem', 'thoi han den', 'den het ngay', 'valid until', 'valid till', 'valid to', 'valid thru', 'date of expiry', 'expiry date', 'expiration date', 'expiry', 'expires', 'expiration'];
+var ISSUE_KW_ = ['ngay cap', 'cap ngay', 'ngay ky', 'ky ngay', 'ngay kiem dinh', 'ngay kiem tra', 'date of issue', 'issue date', 'issued on', 'date issued', 'issued'];
+
+/** Tìm các ngày trong chữ, đoán ngày cấp, ngày hết hạn và số hiệu. */
+function parseDocDates_(raw, today) {
+  var text = String(raw || '').replace(/\r/g, '');
+  var f = foldVi_(text);
+  // sửa lỗi nhận dạng thường gặp: chữ O/o, l/I giữa các chữ số
+  // (chỉ trong cụm trông giống ngày/số: chữ số, o, l, i, |, / . -)
+  f = f.replace(/[\do]*\d[\do]*(?:[\/\.\-][\do]{1,4})+|\d+[o][\do]*/g, function (t) { return t.replace(/o/g, '0'); })
+       .replace(/(\d)[il|](?=\d)/g, '$11');
+  var dates = [];
+  var add = function (d, m, y, idx, len, kind) {
+    d = +d; m = +m; y = +y;
+    if (y < 100) y += 2000;
+    if (y < 1990 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return;
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCMonth() !== m - 1) return;
+    var ymd = y + '-' + (m < 10 ? '0' : '') + m + '-' + (d < 10 ? '0' : '') + d;
+    if (dates.some(function (x) { return x.idx < idx + len && idx < x.idx + x.len; })) return;
+    dates.push({ ymd: ymd, idx: idx, len: len, kind: kind });
+  };
+  var m, re;
+  re = /ngay\s*(\d{1,2})\s*(?:thang|\/|-)\s*(\d{1,2})\s*(?:nam|\/|-)\s*(\d{4})/g;
+  while ((m = re.exec(f))) add(m[1], m[2], m[3], m.index, m[0].length, 'vn');
+  re = /\b(\d{4})\s*[\-\/\.]\s*(\d{1,2})\s*[\-\/\.]\s*(\d{1,2})\b/g;
+  while ((m = re.exec(f))) add(m[3], m[2], m[1], m.index, m[0].length, 'iso');
+  re = /\b(\d{1,2})\s*[\/\-\.]\s*(\d{1,2})\s*[\/\-\.]\s*(\d{4}|\d{2})(?!\d)/g;
+  while ((m = re.exec(f))) add(m[1], m[2], m[3], m.index, m[0].length, 'num');
+  re = /\b(\d{1,2})(?:st|nd|rd|th)?[\s\-]+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?[\s\-,]+(\d{4})/g;
+  while ((m = re.exec(f))) add(m[1], MONTHS_EN_[m[2]], m[3], m.index, m[0].length, 'en');
+  re = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/g;
+  while ((m = re.exec(f))) add(m[2], MONTHS_EN_[m[1]], m[3], m.index, m[0].length, 'en');
+  dates.sort(function (a, b) { return a.idx - b.idx; });
+
+  var near = function (dt, kws, win) {
+    var before = f.slice(Math.max(0, dt.idx - win), dt.idx);
+    var best = -1;
+    kws.forEach(function (k) { var i = before.lastIndexOf(k); if (i >= 0) { var dist = before.length - (i + k.length); if (best < 0 || dist < best) best = dist; } });
+    return best;
+  };
+  var expiry = null, issue = null, conf = { ngay_het_han: '', ngay_cap: '' };
+  // khoảng "từ ngày A đến ngày B" / "from A to B"
+  for (var i = 0; i + 1 < dates.length && !expiry; i++) {
+    var a = dates[i], b = dates[i + 1];
+    var mid = f.slice(a.idx + a.len, b.idx);
+    var pre = f.slice(Math.max(0, a.idx - 25), a.idx);
+    if (mid.length <= 30 && /(den|toi|to|until|-)\s*(ngay)?\s*$/.test(mid) && /(tu|from|hieu luc|thoi han|valid)[^\d]*$/.test(pre) && b.ymd > a.ymd) {
+      expiry = b; issue = a; conf.ngay_het_han = 'cao'; conf.ngay_cap = 'vua';
+    }
+  }
+  var pick = function (kws, exclude) {
+    var best = null, bd = 1e9;
+    dates.forEach(function (dt) { if (dt === exclude) return; var d = near(dt, kws, 60); if (d >= 0 && d < bd) { bd = d; best = dt; } });
+    return best;
+  };
+  var ex = pick(EXPIRY_KW_, null);
+  if (ex) { expiry = ex; conf.ngay_het_han = 'cao'; }
+  var is = pick(ISSUE_KW_, expiry);
+  if (is && (!expiry || is.ymd <= expiry.ymd)) { issue = is; conf.ngay_cap = 'cao'; }
+  if (!issue) {
+    // dòng ký "…, ngày 12 tháng 3 năm 2026" thường là ngày cấp
+    var vn = dates.filter(function (dt) { return dt.kind === 'vn' && dt !== expiry && dt.ymd <= today && (!expiry || dt.ymd < expiry.ymd); });
+    if (vn.length) { issue = vn[vn.length - 1]; conf.ngay_cap = 'vua'; }
+  }
+  if (!expiry) {
+    // không có chữ "hết hạn": lấy ngày muộn nhất nếu nó sau ngày cấp
+    var later = dates.filter(function (dt) { return dt !== issue && (!issue || dt.ymd > issue.ymd); }).sort(function (x, y) { return y.ymd.localeCompare(x.ymd); });
+    if (later.length && (issue || dates.length >= 2)) { expiry = later[0]; conf.ngay_het_han = 'thap'; }
+  }
+  if (!issue && expiry) {
+    var earlier = dates.filter(function (dt) { return dt.ymd < expiry.ymd && dt.ymd <= today; }).sort(function (x, y) { return y.ymd.localeCompare(x.ymd); });
+    if (earlier.length) { issue = earlier[0]; conf.ngay_cap = 'thap'; }
+  }
+  // số hiệu: sau "Số", "Số hiệu", "No."; phải có chữ số
+  var so = '';
+  var sre = /(?:^|[^a-z])(?:so hieu|so giay chung nhan|so gcn|so chung nhan|so dang ky|certificate no|cert\.? no|so|no)\s*[\.:]?\s*[:.]?\s*([a-z0-9][a-z0-9\/\-\.]{1,29})/g;
+  while ((m = sre.exec(f)) && !so) {
+    var tok = m[1].replace(/[\.\-\/]+$/, '');
+    if (/\d/.test(tok) && tok.length >= 2 && !/^\d{1,2}$/.test(tok)) {
+      var start = m.index + m[0].length - m[1].length;
+      so = text.substr(start, tok.length).toUpperCase();
+    }
+  }
+  return {
+    ngay_cap: issue ? issue.ymd : '', ngay_het_han: expiry ? expiry.ymd : '', so_hieu: so,
+    do_tin_cay: conf, cac_ngay: dates.map(function (d) { return d.ymd; })
+  };
 }
 
 /* ============================================================

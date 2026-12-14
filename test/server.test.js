@@ -530,3 +530,53 @@ test('dữ liệu cũ có 2 bản hiện hành cùng loại: chỉ bản mới n
   const tok = env.ok(admin, 'getShip', { ma_tau: 'V2' }).ship.public_token;
   assert.deepEqual(env.ok(null, 'publicShip', { token: tok }).docs.map((x) => x.so_hieu), ['BH2']);
 });
+
+test('đọc ngày trên giấy tờ: tiếng Việt, tiếng Anh, khoảng thời hạn, lỗi nhận dạng O/0', () => {
+  const env = createEnv();
+  const P = (t) => env.ctx.parseDocDates_(t, '2026-12-14');
+  let r = P('GIẤY CHỨNG NHẬN AN TOÀN KỸ THUẬT\nSố: 123/2026/ĐK\nGiấy chứng nhận này có hiệu lực đến ngày 15/03/2027\nCấp tại Quảng Ninh, ngày 15 tháng 3 năm 2026');
+  assert.equal(r.ngay_het_han, '2027-03-15'); assert.equal(r.ngay_cap, '2026-03-15'); assert.equal(r.so_hieu, '123/2026/ĐK');
+  r = P('HỢP ĐỒNG BẢO HIỂM số BH-2026-0099\nThời hạn bảo hiểm: từ ngày 01/01/2026 đến ngày 31/12/2026');
+  assert.equal(r.ngay_cap, '2026-01-01'); assert.equal(r.ngay_het_han, '2026-12-31'); assert.equal(r.so_hieu, 'BH-2026-0099');
+  r = P('Giấy chứng nhận có giá trị đến hết ngày 20 tháng 08 năm 2028\nHà Nội, ngày 20 tháng 08 năm 2025');
+  assert.equal(r.ngay_het_han, '2028-08-20'); assert.equal(r.ngay_cap, '2025-08-20');
+  r = P('CERTIFICATE OF REGISTRY\nCertificate No. VN-12345\nDate of issue: 05 Jan 2024\nDate of expiry: 04 Jan 2029');
+  assert.equal(r.ngay_cap, '2024-01-05'); assert.equal(r.ngay_het_han, '2029-01-04'); assert.equal(r.so_hieu, 'VN-12345');
+  r = P('Ngay cap: 1O/O2/2026   Ngay het han: 1O/O2/2027');
+  assert.equal(r.ngay_cap, '2026-02-10'); assert.equal(r.ngay_het_han, '2027-02-10');
+  r = P('Giấy đăng ký tàu cá\nQuảng Ninh, ngày 3 tháng 4 năm 2019');
+  assert.equal(r.ngay_het_han, ''); assert.equal(r.ngay_cap, '2019-04-03');
+  r = P('không có ngày nào');
+  assert.equal(r.ngay_het_han, ''); assert.equal(r.ngay_cap, '');
+});
+
+test('readDates: đọc chữ có sẵn, nhờ Google Drive nhận dạng ảnh rồi xóa bản tạm; người xem không được dùng', () => {
+  const { env, admin } = bootstrap();
+  // chữ lấy sẵn từ PDF: không cần gọi Google
+  let r = env.ok(admin, 'readDates', { text: 'Có hiệu lực đến ngày 30/06/2028. Ngày cấp 30/06/2026' });
+  assert.equal(r.ngay_het_han, '2028-06-30'); assert.equal(r.source, 'text');
+  assert.equal(env.state.fetches.length, 0);
+  // ảnh: tải lên Drive dạng Google Docs → xuất chữ → xóa
+  env.state.fetchResponder = (url, o) => {
+    if (/upload\/drive\/v3\/files/.test(url)) return { code: 200, body: '{"id":"OCR1"}' };
+    if (/files\/OCR1\/export/.test(url)) return { code: 200, body: 'GIẤY CHỨNG NHẬN\nSố: 77/ATTP\nCó giá trị đến ngày 01 tháng 09 năm 2029\nNgày 01 tháng 09 năm 2026' };
+    if (/files\/OCR1$/.test(url) && o.method === 'delete') return { code: 204, body: '' };
+    return { code: 404, body: 'x' };
+  };
+  r = env.ok(admin, 'readDates', { file: { name: 'a.png', mime: 'image/png', data: PNG } });
+  assert.equal(r.ngay_het_han, '2029-09-01'); assert.equal(r.ngay_cap, '2026-09-01'); assert.equal(r.so_hieu, '77/ATTP'); assert.equal(r.source, 'ocr');
+  const up = env.state.fetches.find((f) => /upload/.test(f.url));
+  assert.equal(up.o.headers.Authorization, 'Bearer test-oauth-token');
+  assert.match(up.url, /ocrLanguage=vi/);
+  assert.ok(env.state.fetches.some((f) => /files\/OCR1$/.test(f.url) && f.o.method === 'delete'), 'phải xóa file tạm');
+  // loại file không đọc được
+  assert.match(env.api(admin, 'readDates', { file: { name: 'a.txt', mime: 'text/plain', data: PNG } }).error, /JPG\/PNG hoặc PDF/);
+  // Drive API chưa bật
+  env.state.fetchResponder = () => ({ code: 403, body: 'Drive API has not been used in project 1 before or it is disabled' });
+  assert.equal(env.api(admin, 'readDates', { file: { name: 'b.pdf', mime: 'application/pdf', data: PDF } }).code, 'OCR_SETUP');
+  // người chỉ xem không được dùng
+  env.ok(admin, 'saveShip', { isNew: true, ma_tau: 'B', ten_tau: 'Tàu B' });
+  env.ok(admin, 'saveUser', { isNew: true, username: 'xem', ho_ten: 'Người Xem', vai_tro: 'viewer', tau: 'B', password: '2222', mustChange: false });
+  const v = env.ok(null, 'login', { username: 'xem', password: '2222' }).token;
+  assert.equal(env.api(v, 'readDates', { text: '01/01/2027' }).code, 'FORBIDDEN');
+});

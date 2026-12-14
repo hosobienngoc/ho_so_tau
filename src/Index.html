@@ -143,6 +143,13 @@ h3{font-size:15px;margin:0}
 .drop:hover,.drop.over{border-color:var(--brand);color:var(--brand)}
 .upl-st{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);margin-top:8px;min-height:20px}
 .upl-st .spin{width:16px;height:16px;border-width:2px}
+.ocr{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;padding:10px 12px;border-radius:10px;background:#eef6ff;border:1px solid #cfe3fb;font-size:13px;color:var(--ink2)}
+.ocr .spin{width:16px;height:16px;border-width:2px}
+.ocr.ok{background:#ecfdf3;border-color:#b7ebc9}
+.ocr.warn{background:#fff8e6;border-color:#f6dc9b}
+.ocr .msg{flex:1 1 200px;min-width:0}
+.ocr .btn{flex:0 0 auto}
+input.ocr-fill{background:#fffbe0;box-shadow:0 0 0 2px #f5d34a inset}
 .flist{display:grid;gap:8px;margin-top:10px}
 .fitem{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:8px 8px 8px 10px;background:#fff}
 .fitem canvas.thumb{width:56px;height:56px;border-radius:7px;display:block}
@@ -361,7 +368,7 @@ function rawCall(action, payload) {
   });
 }
 /* Thao tác chỉ đọc: nếu mạng chập chờn hoặc Google tạm báo bận thì tự thử lại, không lo ghi trùng. */
-var READ_ONLY = { me: 1, dashboard: 1, listShips: 1, getShip: 1, getFile: 1, listTypes: 1, listUsers: 1, getConfig: 1, getLog: 1, previewReminders: 1, publicShip: 1, publicFile: 1, getAsset: 1 };
+var READ_ONLY = { me: 1, dashboard: 1, listShips: 1, getShip: 1, getFile: 1, listTypes: 1, listUsers: 1, getConfig: 1, getLog: 1, previewReminders: 1, publicShip: 1, publicFile: 1, getAsset: 1, readDates: 1 };
 function callRetry(action, payload, left) {
   return rawCall(action, payload).catch(function (e) {
     if (!BOOT.apiUrl || !READ_ONLY[action] || left <= 0 || navigator.onLine === false) throw e;
@@ -797,7 +804,8 @@ function docForm(o, done) {
       '<div class="upl-btns"><button type="button" class="btn upl-cam" id="dCam"><span class="ic">📷</span><span id="dCamT">Chụp ảnh</span><span class="sub">Mở máy ảnh</span></button>' +
       '<button type="button" class="btn drop" id="drop"><span class="ic">🖼️</span>Chọn ảnh / PDF<span class="sub">Thư viện ảnh, tệp PDF (chọn được nhiều)</span></button></div>' +
       '<input type="file" id="dCamIn" accept="image/*" capture="environment" class="hidden">' +
-      '<input type="file" id="dFiles" accept="image/*,application/pdf" multiple class="hidden"><div class="upl-st" id="uplSt"></div><div class="flist" id="flist"></div></div>' +
+      '<input type="file" id="dFiles" accept="image/*,application/pdf" multiple class="hidden"><div class="upl-st" id="uplSt"></div><div class="flist" id="flist"></div>' +
+      '<div class="ocr hidden" id="ocrBox"></div></div>' +
       '<div class="fld"><label>Số hiệu giấy</label><input type="text" id="dSo" value="' + esc(src.so_hieu || '') + '" placeholder="VD: 123/ĐK"></div>' +
       '<div class="fld"><label>Cơ quan cấp</label><input type="text" id="dCq" value="' + esc(src.co_quan_cap || (renew && renew.co_quan_cap) || '') + '"></div>' +
       '<div class="fld"><label>Ngày cấp</label><input type="date" id="dCap" value="' + esc(src.ngay_cap || '') + '"></div>' +
@@ -839,7 +847,58 @@ function docForm(o, done) {
         res.forEach(function (r, i) { r.file = arr[i]; if (!r.mime && /\.(heic|heif)$/i.test(r.name)) r.mime = 'image/heic'; if (r.size > 15 * 1024 * 1024) toast('"' + r.name + '" vẫn lớn hơn 15 MB, không thể tải lên.', true); else added.push(r); });
         delete st.dataset.busy;
         drawFiles();
+        var fresh = res.filter(function (r) { return added.indexOf(r) >= 0; });
+        if (fresh.length && needDates()) readDates(fresh, true);
         var last = $('#flist .fitem:last-child', el); if (last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    };
+    // ── Tự đọc ngày cấp / ngày hết hạn / số hiệu từ file vừa thêm ──
+    var ocrBox = $('#ocrBox', el), ocrRun = 0;
+    ['#dCap', '#dHet', '#dSo'].forEach(function (s) { var x = $(s, el); if (x) x.addEventListener('input', function () { x.dataset.user = '1'; x.classList.remove('ocr-fill'); }); });
+    var canFill = function (x) { return x && !x.disabled && x.dataset.user !== '1' && (!x.value || x.dataset.ocr === '1' || x.dataset.auto === '1'); };
+    var needDates = function () { var h = $('#dHet', el); return t.co_thoi_han ? canFill(h) : canFill($('#dCap', el)); };
+    var ocrShow = function (cls, html) { ocrBox.className = 'ocr ' + cls; ocrBox.innerHTML = html; var b = $('[data-ocr]', ocrBox); if (b) b.onclick = function () { readDates(added.slice(), false); }; };
+    var readable = function (f) { return /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(f.mime || ''); };
+    var readOne = function (f) {
+      if (f.mime !== 'application/pdf') return call('readDates', { file: { name: f.name, mime: f.mime, data: f.data } });
+      // PDF có sẵn chữ: đọc ngay trên máy; PDF scan: gửi cho Google nhận dạng chữ.
+      return pdfText(f.data).catch(function () { return ''; }).then(function (txt) {
+        var p = { text: txt };
+        if (!/\d{1,4}\s*[\/\-\.]\s*\d{1,2}\s*[\/\-\.]\s*\d{2,4}|th[aá]ng/i.test(txt) && f.size <= 10 * 1024 * 1024) p.file = { name: f.name, mime: f.mime, data: f.data };
+        return call('readDates', p);
+      });
+    };
+    var readDates = function (files, auto) {
+      files = files.filter(readable).slice(0, 3);
+      if (!files.length) { if (!auto) ocrShow('warn', '<span class="msg">Chỉ tự đọc được ảnh JPG/PNG hoặc PDF.</span>'); return; }
+      var run = ++ocrRun, best = null, i = 0;
+      ocrShow('', '<div class="spin"></div><span class="msg">🔍 Đang tự đọc ngày trên giấy tờ…</span>');
+      var next = function () {
+        if (i >= files.length || (best && (best.ngay_het_han || !t.co_thoi_han))) return Promise.resolve();
+        return readOne(files[i++]).then(function (r) {
+          if (!best || (!best.ngay_het_han && r.ngay_het_han) || (!best.ngay_cap && !best.ngay_het_han && r.ngay_cap)) best = Object.assign({}, best || {}, r);
+          else { ['ngay_cap', 'so_hieu'].forEach(function (k) { if (!best[k] && r[k]) best[k] = r[k]; }); }
+        }).then(next);
+      };
+      next().then(function () {
+        if (run !== ocrRun || !document.body.contains(el)) return;
+        var got = [], set = function (sel, v, label) {
+          var x = $(sel, el); if (!v || !x || !canFill(x)) return;
+          x.value = v; x.dataset.ocr = '1'; x.dataset.auto = '0'; x.classList.add('ocr-fill');
+          got.push(label + ': <b>' + esc(/^\d{4}-/.test(v) ? vn(v) : v) + '</b>');
+        };
+        best = best || {};
+        set('#dHet', t.co_thoi_han ? best.ngay_het_han : '', 'Hết hạn');
+        set('#dCap', best.ngay_cap, 'Ngày cấp');
+        set('#dSo', best.so_hieu, 'Số hiệu');
+        var h = $('#dHet', el), c = $('#dCap', el);
+        if (t.co_thoi_han && t.thoi_han_thang && c.value && canFill(h) && !h.value) { h.value = addMonths(c.value, +t.thoi_han_thang); h.dataset.auto = '1'; h.classList.add('ocr-fill'); got.push('Hết hạn (theo thời hạn ' + esc(t.thoi_han_thang) + ' tháng): <b>' + vn(h.value) + '</b>'); }
+        var again = '<button type="button" class="btn sm" data-ocr>🔍 Đọc lại</button>';
+        if (got.length) ocrShow('ok', '<span class="msg">✅ Đã tự đọc từ file — ' + got.join(' · ') + '. <b>Hãy kiểm tra lại</b> trước khi lưu.</span>' + again);
+        else ocrShow('warn', '<span class="msg">Không tìm thấy ngày trên file' + (best.cac_ngay && best.cac_ngay.length ? ' (các ngày thấy được: ' + best.cac_ngay.slice(0, 4).map(vn).join(', ') + ')' : '') + '. Hãy nhập tay.</span>' + again);
+      }).catch(function (e) {
+        if (run !== ocrRun) return;
+        ocrShow('warn', '<span class="msg">Chưa tự đọc được ngày: ' + esc(errMsg(e)) + ' Hãy nhập tay.</span><button type="button" class="btn sm" data-ocr>🔍 Thử lại</button>');
       });
     };
     $('#drop', el).onclick = function () { $('#dFiles', el).click(); };
@@ -926,6 +985,23 @@ function loadPdfJs() {
     PDFJS_P.catch(function () { PDFJS_P = null; });
   }
   return PDFJS_P;
+}
+
+function pdfText(b64) {
+  // Lấy chữ có sẵn trong 3 trang đầu của PDF (PDF scan sẽ không có chữ).
+  return loadPdfJs().then(function (lib) {
+    var bin = atob(b64), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return lib.getDocument({ data: arr, isEvalSupported: false, disableAutoFetch: true, useSystemFonts: true }).promise;
+  }).then(function (pdf) {
+    var out = [], n = Math.min(pdf.numPages, 3), chain = Promise.resolve();
+    for (var p = 1; p <= n; p++) (function (k) {
+      chain = chain.then(function () { return pdf.getPage(k); }).then(function (pg) { return pg.getTextContent(); }).then(function (tc) {
+        out.push(tc.items.map(function (it) { return it.str + (it.hasEOL ? '\n' : ' '); }).join(''));
+      });
+    })(p);
+    return chain.then(function () { return out.join('\n'); });
+  });
 }
 
 function renderPdf(host, bytes, isCurrent) {

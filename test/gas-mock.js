@@ -165,7 +165,8 @@ function createEnv(opts = {}) {
     getService: () => ({ getUrl: () => opts.appUrl || 'https://script.google.com/macros/s/TESTDEPLOY/exec' }),
     getProjectTriggers: () => state.triggers.slice(),
     deleteTrigger: (t) => { state.triggers = state.triggers.filter((x) => x !== t); },
-    newTrigger: trigBuilder
+    newTrigger: trigBuilder,
+    getOAuthToken: () => 'test-oauth-token'
   };
   const Session = { getEffectiveUser: () => ({ getEmail: () => 'owner@example.com' }) };
   const srcDir = opts.srcDir || path.join(__dirname, '..', 'dist', 'apps-script');
