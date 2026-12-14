@@ -243,3 +243,53 @@ test('GitHub Pages: "+ Bản mới" giữ bản cũ hiện bên dưới, trang c
   await ctx.close();
   assert.deepEqual(errors, []);
 });
+
+test('GitHub Pages: tự đọc ngày hết hạn từ ảnh (Google nhận dạng) và từ PDF có chữ, không đè chữ người dùng gõ', async () => {
+  const st = srv.env.state;
+  st.fetchResponder = (url, o) => {
+    if (/upload\/drive\/v3\/files/.test(url)) return { code: 200, body: '{"id":"OCRX"}' };
+    if (/files\/OCRX\/export/.test(url)) return { code: 200, body: 'GIẤY CHỨNG NHẬN ĐĂNG KIỂM\nSố: 88/2026/ĐK\nCó hiệu lực đến ngày 01 tháng 09 năm 2029\nNgày 01 tháng 09 năm 2026' };
+    return { code: 204, body: '' };
+  };
+  const { ctx, p } = await newPage({ ...require('playwright').devices['iPhone 13'] });
+  await p.goto(srv.webUrl + '?tau=BN-01');
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForSelector('.ship-head');
+  const grp = p.locator('.card', { has: p.locator('.group-h h3', { hasText: /^Đăng kiểm$/ }) });
+  // 1) ảnh chụp: gửi cho Google nhận dạng chữ
+  await grp.locator('.group-h [data-renew]').click();
+  await p.waitForSelector('#dSo');
+  await p.setInputFiles('#dCamIn', [path.join(FX, 'dangkiem.jpg')]);
+  await p.waitForSelector('#ocrBox.ok');
+  assert.equal(await p.inputValue('#dHet'), '2029-09-01');
+  assert.equal(await p.inputValue('#dCap'), '2026-09-01');
+  assert.equal(await p.inputValue('#dSo'), '88/2026/ĐK');
+  assert.match(await p.textContent('#ocrBox'), /Hãy kiểm tra lại/);
+  assert.ok(st.fetches.some((f) => /files\/OCRX$/.test(f.url) && f.o.method === 'delete'), 'xóa file tạm trên Drive');
+  await shot('w09-tu-doc-ngay', p);
+  await p.click('#dCancel');
+  // 2) PDF có sẵn chữ: đọc ngay trên máy, không gửi Google; số hiệu đã gõ tay được giữ nguyên
+  const before = st.fetches.length;
+  await grp.locator('.group-h [data-renew]').click();
+  await p.waitForSelector('#dSo');
+  await p.fill('#dSo', 'GO-TAY-1');
+  await p.setInputFiles('#dFiles', [path.join(FX, 'chungnhan_chu.pdf')]);
+  await p.waitForSelector('#ocrBox.ok');
+  assert.equal(await p.inputValue('#dHet'), '2028-03-15');
+  assert.equal(await p.inputValue('#dCap'), '2026-03-15');
+  assert.equal(await p.inputValue('#dSo'), 'GO-TAY-1');
+  assert.equal(st.fetches.length, before, 'PDF có chữ không cần nhận dạng qua Google');
+  // 3) đọc không ra: báo nhẹ nhàng để nhập tay, nút thử lại
+  st.fetchResponder = () => ({ code: 403, body: 'Drive API has not been used in project 1 before or it is disabled' });
+  await p.click('#dCancel');
+  await grp.locator('.group-h [data-renew]').click();
+  await p.waitForSelector('#dSo');
+  await p.setInputFiles('#dFiles', [path.join(FX, 'dangkiem.jpg')]);
+  await p.waitForSelector('#ocrBox.warn');
+  assert.match(await p.textContent('#ocrBox'), /Drive API/);
+  assert.equal(await p.inputValue('#dHet'), '');
+  await p.click('#dCancel');
+  st.fetchResponder = null;
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});

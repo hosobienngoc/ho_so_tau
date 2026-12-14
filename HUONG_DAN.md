@@ -34,6 +34,15 @@ Mở <https://hosobienngoc.github.io/ho_so_tau/> trên điện thoại:
 
 Xóa lối tắt cũ (chữ "H" hoặc trang Netlify) nếu có. Trang Netlify cũ không cần nữa.
 
+## Tự đọc ngày hết hạn từ file tải lên
+
+Khi thêm giấy tờ hoặc bấm "Gia hạn" / "+ Bản mới", chỉ cần chụp ảnh hoặc chọn file PDF: hệ thống tự đọc **ngày hết hạn**, **ngày cấp** và **số hiệu** rồi điền sẵn (ô được điền sẽ tô vàng). Luôn kiểm tra lại trước khi bấm Lưu.
+
+- PDF có sẵn chữ (bản xuất từ máy tính) được đọc ngay trên điện thoại.
+- Ảnh chụp và PDF scan được gửi cho Google Drive nhận dạng chữ (miễn phí), bản tạm bị xóa ngay sau khi đọc.
+- Ô bạn đã tự gõ sẽ không bị ghi đè. Nếu không đọc được, bấm "🔍 Thử lại" hoặc nhập tay.
+- Để dùng được, Apps Script phải có tệp `appsscript.json` mới (bật dịch vụ Drive API). Nếu báo "Chưa bật dịch vụ Drive API", hãy cập nhật cả `Code.gs` và `appsscript.json` theo phần dưới.
+
 ## Vai trò
 
 | Vai trò | Được làm |
