@@ -305,3 +305,43 @@ test('Cấu hình hiện link GitHub Pages và hướng dẫn thêm vào màn h�
   await shot('17-cau-hinh', p);
   await ctx.close();
 });
+
+test('Zalo Bot: nhập token, liên kết Zalo cho nhân viên, gửi thử', async () => {
+  const sends = [];
+  srv.env.state.fetchResponder = (url, o) => {
+    const m = url.split('/').pop();
+    if (m === 'getUpdates') return { code: 200, body: JSON.stringify({ ok: true, result: [{ message: { message_id: 'w1', text: 'chào', from: { display_name: 'Thuyền Trưởng 1' }, chat: { id: 'Z-TT1', chat_type: 'PRIVATE' } } }] }) };
+    if (m === 'getMe') return { code: 200, body: JSON.stringify({ ok: true, result: { display_name: 'Bot Biển Ngọc' } }) };
+    sends.push(JSON.parse(o.payload)); return { code: 200, body: '{"ok":true,"result":{}}' };
+  };
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message));
+  await p.goto(srv.url);
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468');
+  await p.click('#lb');
+  await p.waitForSelector('.stats');
+  await p.click('.nav button[data-v=admin]');
+  await p.click('.tabs button[data-t=config]');
+  await p.waitForSelector('[data-s=ZALO_BOT_TOKEN]');
+  await p.check('[data-k=zalo_bot_bat]');
+  await p.fill('[data-s=ZALO_BOT_TOKEN]', '123:abc');
+  await p.click('#cfS');
+  await p.waitForSelector('label:has-text("ZALO_BOT_TOKEN") .chip.ok');
+  await shot('19-cau-hinh-zalo-bot', p);
+  await p.click('.tabs button[data-t=users]');
+  await p.click('tr[data-i] >> text=thuyentruong1');
+  await p.waitForSelector('#uZL');
+  await p.click('#uZL');
+  await p.waitForSelector('#uZ option[data-z]', { state: 'attached' });
+  assert.match(await p.textContent('#uZ'), /Thuyền Trưởng 1/);
+  await shot('20-lien-ket-zalo', p);
+  await p.click('#uSv');
+  await p.waitForSelector('tr[data-i]:has-text("thuyentruong1") .chip:has-text("Zalo")');
+  assert.ok(sends.some((s) => s.chat_id === 'Z-TT1' && /Đã liên kết/.test(s.text)));
+  await p.click('.tabs button[data-t=remind]');
+  await p.click('#rZalo');
+  assert.match(await toastText(p), /Bot "Bot Biển Ngọc" hoạt động/);
+  assert.deepEqual(errs, []);
+  await ctx.close();
+});

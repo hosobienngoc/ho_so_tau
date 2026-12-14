@@ -305,6 +305,111 @@ test('Zalo ZNS: gửi khi bật, làm mới token, ghi nhật ký riêng kênh',
   assert.ok(!JSON.stringify(cfg).includes('rt2'));
 });
 
+test('Zalo Bot: nhân viên nhắn bot, quản trị viên liên kết, gửi nhắc gom theo người, không gửi trùng', () => {
+  const { env, admin } = withFleet();
+  const sends = [];
+  let updates = [];
+  env.state.fetchResponder = (url, o) => {
+    if (!/bot-api\.zaloplatforms\.com\/botTOK123\//.test(url)) return { code: 404, body: '{}' };
+    const method = url.split('/').pop();
+    const body = JSON.parse(o.payload || '{}');
+    if (method === 'getUpdates') return { code: 200, body: JSON.stringify({ ok: true, result: updates }) };
+    if (method === 'getMe') return { code: 200, body: JSON.stringify({ ok: true, result: { id: 'b1', account_name: 'bot.bienngoc', display_name: 'Bot Biển Ngọc' } }) };
+    if (method === 'sendMessage') { sends.push(body); return { code: 200, body: JSON.stringify({ ok: true, result: { message_id: 'm' + sends.length } }) }; }
+    return { code: 200, body: JSON.stringify({ ok: false, error_code: 400, description: 'bad' }) };
+  };
+  // chưa có token: báo lỗi dễ hiểu, không có trigger
+  assert.match(env.ok(admin, 'zaloPending').loi, /ZALO_BOT_TOKEN/);
+  env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'TRUE' }, secrets: { ZALO_BOT_TOKEN: 'TOK123' } });
+  assert.ok(env.state.triggers.some((t) => t.getHandlerFunction() === 'zaloBotSync' && t.spec.everyHours === 1), 'cài trigger đọc tin mỗi giờ');
+  assert.ok(!JSON.stringify(env.ok(admin, 'getConfig')).includes('TOK123'), 'không lộ token');
+  assert.equal(env.ok(admin, 'getConfig').secrets.ZALO_BOT_TOKEN, true);
+
+  // nhân viên nhắn cho bot
+  updates = [{ event_name: 'message.text.received', message: { message_id: 'u1', date: 1, text: 'Xin chào', from: { id: 'Z-BT', display_name: 'Anh Biên Tập', is_bot: false }, chat: { id: 'Z-BT', chat_type: 'PRIVATE' } } }];
+  let p = env.ok(admin, 'zaloPending');
+  assert.equal(p.loi, '');
+  assert.deepEqual(p.cho.map((c) => [c.id, c.ten]), [['Z-BT', 'Anh Biên Tập']]);
+  assert.equal(sends.length, 1, 'bot trả lời đã nhận');
+  assert.equal(sends[0].chat_id, 'Z-BT');
+  p = env.ok(admin, 'zaloPending'); // getUpdates trả lại tin cũ: không trả lời lần nữa
+  assert.equal(sends.length, 1);
+  assert.equal(p.cho.length, 1);
+
+  // chọn sai người: từ chối
+  assert.match(env.api(admin, 'saveUser', { username: 'bientap', ho_ten: 'Biên Tập', email: 'bt@example.com', vai_tro: 'editor', tau: 'A', zalo_id: 'KHONG-CO' }).error, /danh sách đã nhắn/);
+  const u = env.ok(admin, 'saveUser', { username: 'bientap', ho_ten: 'Biên Tập', email: 'bt@example.com', vai_tro: 'editor', tau: 'A', zalo_id: 'Z-BT' });
+  assert.equal(u.zalo, true);
+  assert.equal(u.zalo_ten, 'Anh Biên Tập');
+  assert.ok(!('zalo_id' in u));
+  assert.match(sends[1].text, /Đã liên kết/);
+  assert.equal(env.ok(admin, 'zaloPending').cho.length, 0, 'đã liên kết thì rời danh sách chờ');
+
+  env.ok(admin, 'saveShip', { ma_tau: 'A', ten_tau: 'Tàu A', nguoi_phu_trach: 'bientap' });
+  const up = [{ name: 'a.png', mime: 'image/png', data: PNG }];
+  env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'DANG_KIEM', so_hieu: 'DK9', ngay_het_han: addDays(7), uploads: up });
+  env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'BAO_HIEM', ngay_het_han: addDays(-1), uploads: up });
+  const preview = env.ok(admin, 'previewReminders');
+  assert.deepEqual(preview.items[0].nguoi_nhan_zalo, ['Biên Tập']);
+  const before = sends.length;
+  const r = env.ctx.dailyReminders();
+  assert.equal(r.zalo, 1, 'một tin cho một người, gom 2 giấy');
+  const msg = sends.slice(before).find((m) => /nhắc hạn/.test(m.text));
+  assert.equal(msg.chat_id, 'Z-BT');
+  assert.match(msg.text, /Tàu A – Đăng kiểm \(số DK9\)/);
+  assert.match(msg.text, /Bảo hiểm/);
+  assert.match(msg.text, /1 giấy đã hết hạn, 1 giấy sắp hết hạn/);
+  assert.match(msg.text, /hosobienngoc\.github\.io/);
+  assert.equal(env.ok(admin, 'previewReminders').items[0].da_gui_zalo, true);
+  const n = sends.length;
+  env.ctx.dailyReminders();
+  assert.equal(sends.length, n, 'không gửi trùng mốc');
+
+  // tin thử cho admin chưa liên kết: chỉ kiểm tra bot
+  assert.deepEqual(env.ok(admin, 'testZalo'), { bot: 'Bot Biển Ngọc', sent: false });
+  // bỏ liên kết
+  assert.equal(env.ok(admin, 'saveUser', { username: 'bientap', ho_ten: 'Biên Tập', email: 'bt@example.com', vai_tro: 'editor', tau: 'A', zalo_id: '' }).zalo, false);
+  // tắt Zalo Bot: gỡ trigger
+  env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'FALSE' } });
+  assert.ok(!env.state.triggers.some((t) => t.getHandlerFunction() === 'zaloBotSync'));
+});
+
+test('Zalo Bot: token sai báo lỗi rõ ràng, không lộ token; bật Zalo khi email đã gửi vẫn gửi Zalo', () => {
+  const { env, admin } = withFleet();
+  env.state.fetchResponder = () => ({ code: 401, body: JSON.stringify({ ok: false, error_code: 401, description: 'Unauthorized' }) });
+  env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'TRUE' }, secrets: { ZALO_BOT_TOKEN: 'SAI' } });
+  const e = env.api(admin, 'testZalo');
+  assert.match(e.error, /Bot Token không đúng/);
+  assert.ok(!e.error.includes('SAI'));
+  assert.match(env.ok(admin, 'zaloPending').loi, /Token không đúng/);
+  // email đã gửi trước khi bật Zalo
+  env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'FALSE' } });
+  env.ok(admin, 'saveDoc', { ma_tau: 'B', ma_loai: 'DANG_KIEM', ngay_het_han: addDays(7), uploads: [{ name: 'a.png', mime: 'image/png', data: PNG }] });
+  env.ctx.dailyReminders();
+  const mails = env.state.sent.length;
+  assert.ok(mails >= 1);
+  env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'TRUE', email_nhan_them: 'ketoan@example.com' } });
+  const r = env.ctx.dailyReminders();
+  assert.equal(r.items, 1, 'còn kênh Zalo chưa gửi');
+  assert.equal(env.state.sent.length, mails, 'không gửi email trùng, kể cả email nhận thêm');
+});
+
+test('bảng cũ thiếu cột mới (zalo_id): tự thêm cột khi dùng, không cần chạy lại setup', () => {
+  const { env, admin } = withFleet();
+  const sh = env.sheet('NguoiDung');
+  const n = sh.data[0].indexOf('zalo_id');
+  sh.data.forEach((row) => row.splice(n));
+  assert.ok(!sh.data[0].includes('zalo_id'));
+  env.state.fetchResponder = (url) => (/getUpdates/.test(url)
+    ? { code: 200, body: JSON.stringify({ ok: true, result: [{ message: { message_id: 'x', text: 'hi', from: { display_name: 'Chị Xem' }, chat: { id: 'Z-X', chat_type: 'PRIVATE' } } }] }) }
+    : { code: 200, body: '{"ok":true,"result":{}}' });
+  env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'TRUE' }, secrets: { ZALO_BOT_TOKEN: 'T' } });
+  env.ok(admin, 'zaloPending');
+  assert.equal(env.ok(admin, 'saveUser', { username: 'xem', ho_ten: 'Người Xem', vai_tro: 'viewer', tau: 'B', zalo_id: 'Z-X' }).zalo, true);
+  assert.deepEqual(sh.data[0].slice(-2), ['zalo_id', 'zalo_ten']);
+  assert.ok(env.ok(admin, 'listUsers').find((u) => u.username === 'xem').zalo);
+});
+
 test('loại giấy và cấu hình: thêm loại mới, kiểm tra giá trị, đổi giờ nhắc cài lại trigger', () => {
   const { env, admin, editor } = withFleet();
   const types = env.ok(admin, 'saveType', { ten_loai: 'Giấy phép kinh doanh', co_thoi_han: true, thoi_han_thang: 60, bat_buoc: false, moc_nhac: '90, 30;x' });

@@ -154,7 +154,7 @@ function createEnv(opts = {}) {
   function trigBuilder(fn) {
     const t = { fn, spec: {} };
     const b = {
-      timeBased: () => b, everyDays: (n) => { t.spec.everyDays = n; return b; }, atHour: (h) => { t.spec.hour = h; return b; },
+      timeBased: () => b, everyHours: (n) => { t.spec.everyHours = n; return b; }, everyDays: (n) => { t.spec.everyDays = n; return b; }, atHour: (h) => { t.spec.hour = h; return b; },
       onWeekDay: (d) => { t.spec.weekday = d; return b; }, inTimezone: (z) => { t.spec.tz = z; return b; },
       create: () => { const tr = { getHandlerFunction: () => fn, spec: t.spec }; state.triggers.push(tr); return tr; }
     };

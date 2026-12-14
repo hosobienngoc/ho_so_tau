@@ -76,6 +76,53 @@ Không sửa tay tên cột trong file `HoSoTau_DB`. Nên sửa dữ liệu qua 
 4. **Triển khai → Tùy chọn triển khai mới → Ứng dụng web**: Thực thi dưới dạng **Tôi**, Người có quyền truy cập **Bất kỳ ai**.
 5. Làm tiếp các bước ở mục "Việc cần làm một lần" phía trên.
 
-## Bật nhắc qua Zalo (tùy chọn)
+## Gửi nhắc hạn qua Zalo
 
-Cần Zalo Official Account đã xác thực, ứng dụng Zalo for Developers liên kết OA, và một mẫu ZNS đã duyệt có 4 tham số `ten_tau`, `loai_giay`, `ngay_het_han`, `tinh_trang`. Vào **Quản trị → Cấu hình**: bật Zalo, nhập mã mẫu ZNS, App ID, `ZALO_SECRET_KEY` và `ZALO_REFRESH_TOKEN`.
+Có hai cách. Nên dùng **Zalo Bot**: miễn phí, chỉ cần một tài khoản Zalo cá nhân.
+
+| | Zalo Bot (khuyên dùng) | Zalo ZNS |
+| --- | --- | --- |
+| Chi phí | Miễn phí | Khoảng 250 đ/tin, cộng phí gói Zalo OA |
+| Điều kiện | Tài khoản Zalo bình thường | Zalo OA doanh nghiệp đã xác thực (giấy phép kinh doanh), mẫu tin phải được Zalo duyệt |
+| Nhân viên cần làm | Nhắn cho bot một tin, một lần | Không cần |
+| Ghi chú | Bot chỉ nhắn được cho người đã từng nhắn bot | Zalo dành ZNS cho tin chăm sóc khách hàng |
+
+### Bước 1: Tạo bot (khoảng 5 phút, trên điện thoại)
+
+1. Mở Zalo, tìm **Zalo Bot Manager** (tài khoản chính thức của Zalo) và bấm vào.
+2. Trong khung chat, bấm menu **Tạo bot**. Ứng dụng **Zalo Bot Creator** mở ra.
+3. Đặt tên bắt đầu bằng chữ "Bot", ví dụ **Bot Biển Ngọc**, điền mô tả rồi bấm **Tạo Bot**.
+4. Zalo nhắn cho bạn một tin có **Bot Token** (dạng `1234567890:AbCdEf…`). Token này như mật khẩu của bot: không gửi lên nhóm, không đưa người khác.
+
+### Bước 2: Nhập token vào hệ thống
+
+**Quản trị → Cấu hình**: tích ô **"TRUE để gửi nhắc qua Zalo Bot"**, dán token vào ô **ZALO_BOT_TOKEN**, bấm **Lưu cấu hình**. Ô token hiện chữ **Đã có** là xong.
+
+### Bước 3: Mỗi người nhắn cho bot một lần
+
+Gửi tên bot (hoặc link bot trong Zalo Bot Creator → chọn bot → thông tin bot) cho nhân viên cần nhận nhắc. Mỗi người mở bot và nhắn một tin bất kỳ, ví dụ "Xin chào". Bạn (quản trị viên) cũng làm như vậy.
+
+### Bước 4: Liên kết Zalo với tài khoản
+
+**Quản trị → Người dùng** → bấm vào người đó → mục **Zalo nhận nhắc hạn** → **Tải người đã nhắn bot** → chọn đúng tên Zalo của họ → **Lưu**. Bot nhắn xác nhận cho người đó, và trong danh sách người dùng có nhãn **Zalo**. Nên làm trong ngày nhân viên nhắn bot.
+
+### Bước 5: Thử
+
+**Quản trị → Nhắc hạn → Gửi Zalo thử cho tôi**. Zalo của bạn nhận một tin thử.
+
+### Ai nhận, nhận khi nào
+
+- Giống email: **quản trị viên** và **người phụ trách tàu** (đặt trong thông tin tàu). Muốn một nhân viên nhận nhắc cho tàu nào thì đặt họ làm người phụ trách tàu đó.
+- Mỗi sáng vào giờ nhắc, mỗi người nhận **một tin** liệt kê các giấy tới mốc nhắc, có link mở hệ thống. Mỗi giấy chỉ nhắc một lần ở mỗi mốc.
+- Gửi vào nhóm Zalo: Zalo đang thử nghiệm cho bot vào nhóm, khi mở rộng sẽ bổ sung.
+- Đổi số Zalo: mở tài khoản → chọn **Bỏ liên kết Zalo** → Lưu, rồi làm lại bước 3 và 4.
+
+| Tình huống | Cách xử lý |
+| --- | --- |
+| Báo "Bot Token không đúng" | Dán lại token, đủ cả phần trước và sau dấu hai chấm. |
+| Bấm "Tải người đã nhắn bot" không thấy ai | Nhờ người đó nhắn lại cho bot rồi bấm **Tải lại**. |
+| Nhân viên không nhận được tin | Kiểm tra họ có nhãn **Zalo** và là người phụ trách tàu; xem **Quản trị → Nhật ký** dòng "nhac han". |
+
+### Zalo ZNS (trả phí, không bắt buộc)
+
+Cần Zalo Official Account đã xác thực, ứng dụng Zalo for Developers liên kết OA, và một mẫu ZNS đã duyệt có 4 tham số `ten_tau`, `loai_giay`, `ngay_het_han`, `tinh_trang`. Vào **Quản trị → Cấu hình**: bật Zalo ZNS, nhập mã mẫu ZNS, App ID, `ZALO_SECRET_KEY` và `ZALO_REFRESH_TOKEN`. ZNS gửi theo số điện thoại trong tài khoản người dùng.

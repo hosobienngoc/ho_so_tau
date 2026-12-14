@@ -25,7 +25,7 @@ var SCHEMA = {
   Tau: ['ma_tau', 'ten_tau', 'so_dang_ky', 'loai_tau', 'trang_thai', 'nguoi_phu_trach', 'cong_khai', 'public_token', 'folder_id', 'ghi_chu', 'tao_luc', 'sua_luc'],
   LoaiGiayTo: ['ma_loai', 'ten_loai', 'co_thoi_han', 'thoi_han_thang', 'bat_buoc', 'moc_nhac', 'thu_tu', 'trang_thai'],
   HoSo: ['id', 'ma_tau', 'ma_loai', 'so_hieu', 'co_quan_cap', 'ngay_cap', 'ngay_het_han', 'files', 'cong_khai', 'hieu_luc', 'thay_the_boi', 'ghi_chu', 'tao_boi', 'tao_luc', 'sua_boi', 'sua_luc'],
-  NguoiDung: ['username', 'ho_ten', 'email', 'sdt', 'vai_tro', 'tau', 'trang_thai', 'pw_hash', 'pw_salt', 'doi_mk', 'sai_lien_tiep', 'khoa_den', 'dang_nhap_cuoi', 'tao_luc'],
+  NguoiDung: ['username', 'ho_ten', 'email', 'sdt', 'vai_tro', 'tau', 'trang_thai', 'pw_hash', 'pw_salt', 'doi_mk', 'sai_lien_tiep', 'khoa_den', 'dang_nhap_cuoi', 'tao_luc', 'zalo_id', 'zalo_ten'],
   Phien: ['token_hash', 'username', 'het_han', 'tao_luc'],
   NhatKyNhac: ['key', 'ngay', 'ho_so_id', 'ma_tau', 'moc', 'kenh', 'nguoi_nhan'],
   NhatKy: ['thoi_gian', 'username', 'hanh_dong', 'doi_tuong', 'chi_tiet'],
@@ -43,7 +43,8 @@ var DEFAULT_CONFIG = [
   ['email_nhan_them', '', 'Email nhận thêm bản tổng hợp, cách nhau bằng dấu phẩy'],
   ['phien_ngay_ghi_nho', '7', 'Số ngày giữ đăng nhập khi chọn "Ghi nhớ"'],
   ['phien_gio', '8', 'Số giờ giữ đăng nhập khi không chọn "Ghi nhớ"'],
-  ['zalo_bat', 'FALSE', 'TRUE để gửi nhắc qua Zalo ZNS (cần OA và mẫu tin đã duyệt)'],
+  ['zalo_bot_bat', 'FALSE', 'TRUE để gửi nhắc qua Zalo Bot (miễn phí; mỗi người nhắn cho bot một lần để liên kết)'],
+  ['zalo_bat', 'FALSE', 'TRUE để gửi nhắc qua Zalo ZNS (trả phí; cần OA doanh nghiệp đã xác thực và mẫu tin đã duyệt)'],
   ['zalo_template_id', '', 'Mã mẫu tin ZNS đã được Zalo duyệt'],
   ['zalo_app_id', '', 'App ID của ứng dụng Zalo liên kết với OA']
 ];
@@ -160,6 +161,14 @@ function Table_(name) {
   if (!this.sh) fail_('Thiếu bảng ' + name + '. Hãy chạy lại setup().', 'NOT_SETUP');
   var values = this.sh.getDataRange().getValues();
   this.header = (values[0] || []).map(str_);
+  // Bản cập nhật thêm cột mới: tự bổ sung tiêu đề cột còn thiếu, không cần chạy lại setup()
+  var missing = this.header.length ? (SCHEMA[name] || []).filter(function (c) { return this.header.indexOf(c) < 0; }, this) : [];
+  if (missing.length) {
+    var need = this.header.length + missing.length;
+    if (this.sh.getMaxColumns() < need) this.sh.insertColumnsAfter(this.sh.getMaxColumns(), need - this.sh.getMaxColumns());
+    this.sh.getRange(1, this.header.length + 1, 1, missing.length).setValues([missing]).setFontWeight('bold').setBackground('#8B1E2E').setFontColor('#ffffff');
+    this.header = this.header.concat(missing);
+  }
   this.rows = [];
   for (var i = 1; i < values.length; i++) {
     var r = values[i], empty = true, o = {};
@@ -381,13 +390,15 @@ function getOrCreateRoot_() {
 }
 
 function installTriggers_() {
-  var handlers = ['dailyReminders', 'weeklyBackup'];
+  var handlers = ['dailyReminders', 'weeklyBackup', 'zaloBotSync'];
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (handlers.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t);
   });
   var hour = Math.min(23, Math.max(0, int_(config_().gio_nhac, 7)));
   ScriptApp.newTrigger('dailyReminders').timeBased().everyDays(1).atHour(hour).inTimezone(APP.TZ).create();
   ScriptApp.newTrigger('weeklyBackup').timeBased().onWeekDay(ScriptApp.WeekDay.SUNDAY).atHour(2).inTimezone(APP.TZ).create();
+  // Zalo Bot: mỗi giờ đọc tin nhân viên nhắn cho bot (để quản trị viên liên kết tài khoản)
+  if (zaloBotOn_()) ScriptApp.newTrigger('zaloBotSync').timeBased().everyHours(1).create();
 }
 
 /** Dùng khi quên mật khẩu admin: chạy hàm này trong trình soạn thảo. */
@@ -502,6 +513,8 @@ var HANDLERS = {
   previewReminders: { admin: true, fn: function () { return buildReminders_(false).summary; } },
   runReminders: { admin: true, write: true, fn: function () { return runReminders_(); } },
   testEmail: { admin: true, fn: hTestEmail_ },
+  zaloPending: { admin: true, write: true, fn: hZaloPending_ },
+  testZalo: { admin: true, write: true, fn: hTestZalo_ },
   // công khai
   publicShip: { pub: true, fn: hPublicShip_ },
   publicFile: { pub: true, fn: hPublicFile_ },
@@ -529,7 +542,7 @@ function hGetAsset_(_, p) {
  * ============================================================ */
 
 function publicUser_(u) {
-  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi };
+  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '' };
 }
 
 function hLogin_(_, p) {
@@ -1196,7 +1209,23 @@ function hSaveUser_(u, p) {
     rec.doi_mk = p.mustChange === false ? 'FALSE' : 'TRUE'; rec.sai_lien_tiep = '0'; rec.khoa_den = '';
   }
   if (p.unlock) { rec.sai_lien_tiep = '0'; rec.khoa_den = ''; }
+  var newZalo = null;
+  if (p.zalo_id !== undefined && String(p.zalo_id) !== String(rec.zalo_id || '')) {
+    var zid = String(p.zalo_id || '');
+    if (!zid) { rec.zalo_id = ''; rec.zalo_ten = ''; }
+    else {
+      var cho = zaloPendingList_().filter(function (c) { return c.id === zid; })[0];
+      if (!cho) fail_('Không thấy người này trong danh sách đã nhắn cho bot Zalo. Bấm "Tải lại" rồi chọn lại.');
+      users.filter(function (r) { return r.zalo_id === zid && r.username !== rec.username; }).forEach(function (r) { r.zalo_id = ''; r.zalo_ten = ''; users.update(r); });
+      rec.zalo_id = zid; rec.zalo_ten = cho.ten || 'Zalo';
+      zaloPendingSave_(zaloPendingList_().filter(function (c) { return c.id !== zid; }));
+      newZalo = zid;
+    }
+  }
   if (existing) users.update(rec); else rec = users.insert(rec);
+  if (newZalo) {
+    try { zaloBotCall_('sendMessage', { chat_id: newZalo, text: 'Đã liên kết Zalo này với tài khoản "' + rec.username + '" (' + rec.ho_ten + ') trên ' + (config_().ten_he_thong || APP.NAME) + '. Bạn sẽ nhận nhắc hạn giấy tờ tàu tại đây.' }); } catch (e) { /* tin xác nhận là phụ */ }
+  }
   if (status === LOCKED || pw) T_('Phien').removeWhere(function (r) { return r.username === rec.username && r.username !== u.username; });
   logAction_(u, existing ? (pw ? 'dat_lai_mat_khau' : 'sua_tai_khoan') : 'tao_tai_khoan', rec.username, ROLES[role] + (status === LOCKED ? ' · khóa' : ''));
   return publicUser_(rec);
@@ -1226,7 +1255,7 @@ function hSaveType_(u, p) {
   return hListTypes_();
 }
 
-var SECRET_KEYS = ['ZALO_ACCESS_TOKEN', 'ZALO_REFRESH_TOKEN', 'ZALO_SECRET_KEY'];
+var SECRET_KEYS = ['ZALO_BOT_TOKEN', 'ZALO_ACCESS_TOKEN', 'ZALO_REFRESH_TOKEN', 'ZALO_SECRET_KEY'];
 
 function hGetConfig_() {
   var c = config_();
@@ -1253,6 +1282,7 @@ function hSaveConfig_(u, p) {
     dia_chi_giao_dien: function (v) { v = String(v || '').trim(); if (v && !/^https:\/\/[^\s"'<>]+$/.test(v)) fail_('Địa chỉ giao diện phải bắt đầu bằng https://'); return v; }
   };
   var oldHour = config_().gio_nhac;
+  var oldBot = zaloBotOn_();
   Object.keys(vals).forEach(function (k) {
     if (!DEFAULT_CONFIG.some(function (d) { return d[0] === k; })) return;
     var v = checks[k] ? checks[k](vals[k]) : str_(vals[k]);
@@ -1262,7 +1292,7 @@ function hSaveConfig_(u, p) {
   var sec = p.secrets || {};
   SECRET_KEYS.forEach(function (k) { if (sec[k]) props_().setProperty(k, String(sec[k]).trim()); });
   CTX.config = null;
-  if (vals.gio_nhac !== undefined && String(config_().gio_nhac) !== String(oldHour)) installTriggers_();
+  if ((vals.gio_nhac !== undefined && String(config_().gio_nhac) !== String(oldHour)) || zaloBotOn_() !== oldBot) installTriggers_();
   logAction_(u, 'sua_cau_hinh', '', Object.keys(vals).join(', '));
   return hGetConfig_();
 }
@@ -1360,7 +1390,7 @@ function buildReminders_() {
     today: today, items: items, sent: sent,
     summary: {
       today: today,
-      items: items.map(function (x) { return { ten_tau: x.ship.ten_tau, ten_loai: x.type.ten_loai, ngay_het_han: x.doc.ngay_het_han, days: x.days, label: x.label, da_gui: !!sent[x.key + '|email'], nguoi_nhan: recipientsFor_(x.ship).map(function (r) { return r.email; }).filter(String) }; })
+      items: items.map(function (x) { return { ten_tau: x.ship.ten_tau, ten_loai: x.type.ten_loai, ngay_het_han: x.doc.ngay_het_han, days: x.days, label: x.label, da_gui: !!sent[x.key + '|email'], nguoi_nhan: recipientsFor_(x.ship).map(function (r) { return r.email; }).filter(String), da_gui_zalo: !!sent[x.key + '|zalo_bot'], nguoi_nhan_zalo: recipientsFor_(x.ship).filter(function (r) { return r.zalo_id; }).map(function (r) { return r.ho_ten || r.username; }) }; })
     }
   };
 }
@@ -1379,16 +1409,21 @@ function runReminders_() {
   var cfg = config_();
   var name = cfg.ten_he_thong || APP.NAME;
   var appUrl = frontUrl_();
-  var pending = built.items.filter(function (x) { return !built.sent[x.key + '|email']; });
-  var res = { today: built.today, checked: built.items.length, emails: 0, zalo: 0, items: pending.length, errors: [] };
-  if (!pending.length) return res;
+  var notSent = function (kenh) { return built.items.filter(function (x) { return !built.sent[x.key + '|' + kenh]; }); };
+  var useZns = bool_(cfg.zalo_bat), useBot = zaloBotOn_();
+  var pending = notSent('email');
+  var anyPending = built.items.filter(function (x) {
+    return !built.sent[x.key + '|email'] || (useZns && !built.sent[x.key + '|zalo']) || (useBot && !built.sent[x.key + '|zalo_bot']);
+  });
+  var res = { today: built.today, checked: built.items.length, emails: 0, zalo: 0, items: anyPending.length, errors: [] };
+  if (!anyPending.length) return res;
 
   // Gom theo email người nhận
   var byEmail = {};
   pending.forEach(function (x) {
     recipientsFor_(x.ship).forEach(function (u) { if (u.email) (byEmail[u.email.toLowerCase()] = byEmail[u.email.toLowerCase()] || []).push(x); });
   });
-  String(cfg.email_nhan_them || '').split(/[,;\s]+/).filter(function (e) { return /@/.test(e); }).forEach(function (e) {
+  if (pending.length) String(cfg.email_nhan_them || '').split(/[,;\s]+/).filter(function (e) { return /@/.test(e); }).forEach(function (e) {
     byEmail[e.toLowerCase()] = pending.slice(); // người nhận thêm nhận toàn bộ danh sách
   });
 
@@ -1410,9 +1445,29 @@ function runReminders_() {
     log.insert({ key: key, ngay: built.today, ho_so_id: x.doc.id, ma_tau: x.doc.ma_tau, moc: x.label, kenh: 'email', nguoi_nhan: delivered[key].join(', ') });
   });
 
-  if (bool_(cfg.zalo_bat)) {
-    pending.forEach(function (x) {
-      if (built.sent[x.key + '|zalo']) return;
+  if (useBot) {
+    try { zaloBotSync_(); } catch (e) { /* chỉ để cập nhật người mới nhắn bot */ }
+    var byUser = {};
+    notSent('zalo_bot').forEach(function (x) {
+      recipientsFor_(x.ship).forEach(function (u) { if (u.zalo_id) (byUser[u.username] = byUser[u.username] || { u: u, list: [] }).list.push(x); });
+    });
+    var viaBot = {};
+    Object.keys(byUser).forEach(function (k) {
+      var g = byUser[k];
+      try {
+        zaloChunks_(zaloReminderText_(g.list, appUrl, name)).forEach(function (t) { zaloBotCall_('sendMessage', { chat_id: g.u.zalo_id, text: t }); });
+        res.zalo++;
+        g.list.forEach(function (x) { (viaBot[x.key] = viaBot[x.key] || []).push(g.u.ho_ten || g.u.username); });
+      } catch (e) { res.errors.push('Zalo ' + (g.u.ho_ten || k) + ': ' + e.message); }
+    });
+    Object.keys(viaBot).forEach(function (key) {
+      var x = built.items.filter(function (i) { return i.key === key; })[0];
+      log.insert({ key: key, ngay: built.today, ho_so_id: x.doc.id, ma_tau: x.doc.ma_tau, moc: x.label, kenh: 'zalo_bot', nguoi_nhan: viaBot[key].join(', ') });
+    });
+  }
+
+  if (useZns) {
+    notSent('zalo').forEach(function (x) {
       var phones = recipientsFor_(x.ship).map(function (u) { return u.sdt; }).filter(String);
       var ok = [];
       phones.forEach(function (ph) {
@@ -1447,6 +1502,120 @@ function reminderEmail_(list, appUrl, name) {
     '<th style="padding:8px">Tàu</th><th style="padding:8px">Giấy tờ</th><th style="padding:8px">Hết hạn</th><th style="padding:8px">Tình trạng</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
     (appUrl ? '<p style="margin-top:16px"><a href="' + escHtml_(appUrl) + '" style="background:#8B1E2E;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Mở hệ thống hồ sơ</a></p>' : '');
   return emailShell_('Nhắc hạn giấy tờ tàu', inner);
+}
+
+/* ---------- Zalo Bot (miễn phí, khuyên dùng) ----------
+ * Tạo bot trong Zalo: tìm OA "Zalo Bot Manager" → Tạo bot. Zalo gửi Bot Token về tin nhắn.
+ * Nhập token vào Cấu hình (ZALO_BOT_TOKEN) và bật zalo_bot_bat.
+ * Nhân viên nhắn một tin bất kỳ cho bot → quản trị viên chọn đúng người trong mục Người dùng → Zalo.
+ * Bot chỉ nhắn được cho người đã từng nhắn cho bot.
+ */
+var ZALO_BOT_API = 'https://bot-api.zaloplatforms.com/bot';
+var ZALO_MAX_TEXT = 2000;
+
+function zaloBotOn_() { return bool_(config_().zalo_bot_bat) && !!prop_('ZALO_BOT_TOKEN'); }
+
+function zaloBotCall_(method, payload) {
+  var token = prop_('ZALO_BOT_TOKEN');
+  if (!token) fail_('Chưa nhập ZALO_BOT_TOKEN trong Quản trị → Cấu hình.');
+  var resp = UrlFetchApp.fetch(ZALO_BOT_API + token + '/' + method, {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(payload || {})
+  });
+  var j = {}; try { j = JSON.parse(resp.getContentText() || '{}'); } catch (e) { /* */ }
+  if (j.ok !== true) {
+    var code = j.error_code || resp.getResponseCode();
+    var why = j.description || j.message || '';
+    if (code === 401 || code === 404 || /unauthori|invalid token|not found/i.test(why)) why = 'Bot Token không đúng (' + (why || code) + ').';
+    fail_('Zalo Bot báo lỗi ' + code + (why ? ': ' + why : ''));
+  }
+  return j.result;
+}
+
+function zaloPendingList_() { try { var a = JSON.parse(prop_('ZALO_BOT_CHO') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+function zaloPendingSave_(list) { props_().setProperty('ZALO_BOT_CHO', JSON.stringify(list.slice(-30))); }
+
+/** Đọc tin mới gửi tới bot: người chưa liên kết vào danh sách chờ, bot trả lời hướng dẫn. */
+function zaloBotSync_() {
+  var r = zaloBotCall_('getUpdates', { timeout: '1' });
+  var ups = Array.isArray(r) ? r : (r ? [r] : []);
+  var seen = []; try { seen = JSON.parse(prop_('ZALO_BOT_DA_DOC') || '[]'); } catch (e) { seen = []; }
+  var cho = zaloPendingList_();
+  var users = T_('NguoiDung');
+  var name = config_().ten_he_thong || APP.NAME;
+  var changed = false;
+  ups.forEach(function (up) {
+    var m = up && (up.message || (up.result && up.result.message));
+    if (!m || !m.chat || m.chat.id === undefined) return;
+    var chatId = String(m.chat.id);
+    var mid = String(m.message_id || chatId + '|' + m.date);
+    if (seen.indexOf(mid) >= 0) return;
+    seen.push(mid); changed = true;
+    if (m.from && m.from.is_bot) return;
+    var linked = users.by('zalo_id', chatId);
+    var reply = '';
+    if (linked) {
+      reply = 'Zalo này đã liên kết với tài khoản "' + linked.username + '". Bạn sẽ nhận nhắc hạn giấy tờ tàu tại đây.';
+    } else {
+      var ten = (m.from && m.from.display_name) || m.chat.display_name || 'Không tên';
+      var nhom = !!(m.chat.chat_type && String(m.chat.chat_type).toUpperCase() !== 'PRIVATE');
+      var old = cho.filter(function (c) { return c.id === chatId; })[0];
+      if (!old) reply = 'Chào ' + ten + '! Đã nhận tin của bạn. Quản trị viên ' + name + ' sẽ xác nhận để bạn nhận nhắc hạn giấy tờ tàu qua Zalo.';
+      cho = cho.filter(function (c) { return c.id !== chatId; });
+      cho.push({ id: chatId, ten: ten, nhom: nhom, luc: nowIso_(), tin: String(m.text || '').slice(0, 60) });
+    }
+    if (reply) { try { zaloBotCall_('sendMessage', { chat_id: chatId, text: reply }); } catch (e) { /* trả lời là phụ */ } }
+  });
+  if (changed) {
+    props_().setProperty('ZALO_BOT_DA_DOC', JSON.stringify(seen.slice(-300)));
+    zaloPendingSave_(cho);
+  }
+  return cho;
+}
+
+/** Trigger mỗi giờ (chỉ cài khi đã bật Zalo Bot). */
+function zaloBotSync() {
+  resetCtx_();
+  if (!zaloBotOn_()) return [];
+  try { return withLock_(zaloBotSync_); } catch (e) { console.error('zaloBotSync', e && e.message ? e.message : e); return []; }
+}
+
+function hZaloPending_() {
+  var err = '';
+  if (prop_('ZALO_BOT_TOKEN')) { try { zaloBotSync_(); } catch (e) { err = e.message; } }
+  else err = 'Chưa nhập ZALO_BOT_TOKEN trong Quản trị → Cấu hình.';
+  var linked = {}; T_('NguoiDung').all().forEach(function (u) { if (u.zalo_id) linked[u.zalo_id] = u.username; });
+  return { cho: zaloPendingList_().filter(function (c) { return !linked[c.id]; }).reverse(), loi: err };
+}
+
+function hTestZalo_(u) {
+  var me = zaloBotCall_('getMe', {}) || {};
+  var bot = me.display_name || me.account_name || me.name || me.username || 'bot';
+  if (!u.zalo_id) return { bot: bot, sent: false };
+  zaloBotCall_('sendMessage', { chat_id: u.zalo_id, text: '✅ Tin thử từ ' + (config_().ten_he_thong || APP.NAME) + ': Zalo Bot gửi nhắc hạn hoạt động bình thường.' });
+  return { bot: bot, sent: true };
+}
+
+function zaloReminderText_(list, appUrl, name) {
+  var expired = list.filter(function (x) { return x.days <= 0; }).length;
+  var lines = ['🔔 ' + name + ' – nhắc hạn giấy tờ', (expired ? expired + ' giấy đã hết hạn, ' : '') + (list.length - expired) + ' giấy sắp hết hạn:', ''];
+  list.forEach(function (x, i) {
+    lines.push((i + 1) + '. ' + x.ship.ten_tau + ' – ' + x.type.ten_loai + (x.doc.so_hieu ? ' (số ' + x.doc.so_hieu + ')' : ''));
+    lines.push('   Hết hạn ' + fmtVn_(x.doc.ngay_het_han) + ' · ' + (x.days <= 0 ? '⚠️ ' : '') + x.label);
+  });
+  if (appUrl) lines.push('', 'Mở hệ thống: ' + appUrl);
+  return lines.join('\n');
+}
+
+/** Chia tin dài thành nhiều tin ≤ 2000 ký tự, cắt theo dòng. */
+function zaloChunks_(text) {
+  var out = [], cur = '';
+  text.split('\n').forEach(function (line) {
+    while (line.length > ZALO_MAX_TEXT) { if (cur) { out.push(cur); cur = ''; } out.push(line.slice(0, ZALO_MAX_TEXT)); line = line.slice(ZALO_MAX_TEXT); }
+    var next = cur ? cur + '\n' + line : line;
+    if (next.length > ZALO_MAX_TEXT) { out.push(cur); cur = line; } else cur = next;
+  });
+  if (cur.trim()) out.push(cur);
+  return out;
 }
 
 /* ---------- Zalo ZNS (tùy chọn) ----------
