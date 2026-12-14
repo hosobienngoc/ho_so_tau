@@ -54,6 +54,17 @@ h3{font-size:15px;margin:0}
 .stat{padding:16px 18px;border-radius:var(--r);background:#fff;border:1px solid var(--line);box-shadow:var(--sh);cursor:pointer;text-align:left}
 .stat .n{font-size:30px;font-weight:800;line-height:1.1}
 .stat .l{color:var(--ink2);font-weight:600;margin-top:4px}
+.sstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px;max-width:560px}
+.sstat{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left;cursor:pointer;min-width:0;font:inherit;color:var(--ink)}
+.sstat b{font-size:22px;line-height:1.1;font-weight:800}
+.sstat span{font-size:12.5px;color:var(--ink2);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.sstat.red b{color:var(--red)}.sstat.amber b{color:var(--amber)}.sstat.violet b{color:var(--violet)}
+.sstat.on{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-ll)}
+.sortbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.seg button{border:0;background:none;padding:7px 14px;color:var(--ink2);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--brand);color:#fff}
 .stat.red .n{color:var(--red)}.stat.amber .n{color:var(--amber)}.stat.violet .n{color:var(--violet)}.stat.green .n{color:var(--green)}
 /* buttons */
 .btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;color:var(--ink);padding:8px 14px;border-radius:8px;font-weight:600;text-decoration:none;white-space:nowrap}
@@ -240,6 +251,10 @@ input.ocr-fill{background:#fffbe0;box-shadow:0 0 0 2px #f5d34a inset}
 .pub-list{max-width:760px;margin:0 auto;padding:10px 16px 50px;display:grid;gap:12px}
 .foot{text-align:center;color:var(--ink2);font-size:12px;padding:20px}
 @media (max-width:820px){
+  .sstats{gap:6px}
+  .sstat{padding:8px}
+  .sstat span{font-size:11.5px;white-space:normal;line-height:1.2}
+  .seg button{padding:9px 14px;min-height:40px}
   .doc-act{max-width:none;width:100%;align-items:stretch}
   .doc-act .btn.big{width:100%;min-height:52px}
   .stats{grid-template-columns:1fr 1fr}
@@ -702,6 +717,7 @@ function drawShip(d) {
     '<div class="row" style="margin-bottom:12px"><button class="btn ghost sm" id="back">← Danh sách tàu</button></div>' +
     '<div class="card"><div class="ship-head"><div style="flex:1;min-width:240px">' +
     '<div class="row"><h1 style="margin:0">' + esc(s.ten_tau) + '</h1>' + (s.trang_thai === 'Ngừng' ? chip('gray', 'Ngừng hoạt động') : chip(s.overall, s.overall === 'ok' ? 'Đủ hồ sơ, còn hạn' : null)) + '</div>' +
+    shipStatsHtml(d.groups) +
     '<dl class="kv" style="margin-top:10px"><dt>Mã tàu</dt><dd>' + esc(s.ma_tau) + '</dd>' +
     (s.so_dang_ky ? '<dt>Số đăng ký</dt><dd>' + esc(s.so_dang_ky) + '</dd>' : '') +
     (s.loai_tau ? '<dt>Loại tàu</dt><dd>' + esc(s.loai_tau) + '</dd>' : '') +
@@ -711,7 +727,7 @@ function drawShip(d) {
     (isAdmin ? '<button class="btn sm" id="editShip">Sửa thông tin tàu</button>' : '') + '</div></div>' +
     (pub ? '<div style="padding:0 20px 18px">' + pub + '</div>' : '') + '</div>';
 
-  var groups = d.groups.map(function (g) {
+  var groupHtml = function (list) { return list.map(function (g) {
     var docs = g.current.map(function (x) { return docHtml(x, d.can_edit, isAdmin, false); }).join('');
     var hist = g.history.length ? '<details class="hist" open><summary>Bản cũ đã thay thế (' + g.history.length + ') <span class="small" style="font-weight:500">· chỉ người đăng nhập xem được, trang công khai chỉ hiện bản mới nhất</span></summary>' + g.history.map(function (x) { return docHtml(x, false, false, true); }).join('') + '</details>' : '';
     return '<div class="card"><div class="group-h"><h3>' + esc(g.ten_loai) + '</h3>' +
@@ -719,8 +735,8 @@ function drawShip(d) {
       '<div class="spacer"></div>' + chip(g.status === 'none' ? 'none' : g.status, g.status === 'ok' ? 'Còn hạn' : g.status === 'none' ? 'Chưa có' : null) +
       (d.can_edit ? (g.current.length ? '<button class="btn sm" data-renew="' + esc(g.current[0].id) + '" title="Bản mới thay bản hiện tại; bản hiện tại được giữ lại bên dưới">+ Bản mới</button>' : '<button class="btn sm" data-add="' + esc(g.ma_loai) + '">+ Thêm</button>') : '') + '</div>' +
       (docs || '<div class="empty">Chưa có giấy tờ này.</div>') + hist + '</div>';
-  }).join('');
-  main.innerHTML = head + '<div class="groups">' + groups + '</div>';
+  }).join(''); };
+  main.innerHTML = head + '<div class="sortbar" id="sortBar"></div><div class="groups" id="groups"></div>';
   if ($('#pubWrap') && window.matchMedia && matchMedia('(max-width:820px)').matches) $('#pubWrap').removeAttribute('open');
 
   $('#back').onclick = function () { go('ships'); };
@@ -737,7 +753,58 @@ function drawShip(d) {
     });
   };
   if ($('#editShip')) $('#editShip').onclick = function () { shipForm(s, function () { viewShip(s.ma_tau); }); };
-  bindDocs(main, d, function () { viewShip(s.ma_tau); });
+  var reload = function () { viewShip(s.ma_tau); };
+  bindDocs(main, d, reload);
+  var drawGroups = function () {
+    var mode = docSortMode(), flt = S.docFilter && S.docFilter.ship === s.ma_tau ? S.docFilter.f : '';
+    var list = sortGroups(d.groups, mode).filter(function (g) { return !flt || grpBucket(g) === flt; });
+    var names = { expired: 'đã hết hạn', soon: 'sắp hết hạn', missing: 'còn thiếu', all: '' };
+    $('#sortBar').innerHTML = '<span class="small muted">Sắp xếp:</span><div class="seg" role="group">' +
+      '<button type="button" data-sort="han" class="' + (mode === 'han' ? 'on' : '') + '">Hạn gần nhất</button>' +
+      '<button type="button" data-sort="macdinh" class="' + (mode === 'macdinh' ? 'on' : '') + '">Mặc định</button></div>' +
+      (flt ? '<span class="spacer"></span><button type="button" class="btn sm ghost" id="clrFlt">Đang lọc: ' + names[flt] + ' ✕</button>' : '');
+    $('#groups').innerHTML = groupHtml(list) || '<div class="card"><div class="empty">Không có giấy tờ ' + (names[flt] || '') + '.</div></div>';
+    bindDocs($('#groups'), d, reload);
+    $$('[data-sort]', main).forEach(function (b) { b.onclick = function () { try { localStorage.setItem('hst_docsort', b.dataset.sort); } catch (e) {} S.docSort = b.dataset.sort; drawGroups(); }; });
+    $$('.sstat', main).forEach(function (b) {
+      b.classList.toggle('on', b.dataset.sf === flt);
+      b.onclick = function () { var f = b.dataset.sf; S.docFilter = (f === 'all' || f === flt) ? null : { ship: s.ma_tau, f: f }; drawGroups(); };
+    });
+    if ($('#clrFlt')) $('#clrFlt').onclick = function () { S.docFilter = null; drawGroups(); };
+  };
+  drawGroups();
+}
+
+// Nhóm của một loại giấy: expired / soon / ok / missing (bắt buộc mà chưa có) / none (không bắt buộc, chưa có) / nolimit (vô thời hạn)
+function grpBucket(g) {
+  if (!g.current.length) return g.bat_buoc ? 'missing' : 'none';
+  if (g.status === 'expired' || g.status === 'soon') return g.status;
+  return g.co_thoi_han && g.current[0].ngay_het_han ? 'ok' : 'nolimit';
+}
+function shipStatsHtml(groups) {
+  var c = { all: 0, expired: 0, soon: 0, missing: 0 };
+  groups.forEach(function (g) { c.all += g.current.length; var b = grpBucket(g); if (c[b] !== undefined) c[b]++; });
+  var t = function (k, cls, label) { return '<button type="button" class="sstat ' + cls + '" data-sf="' + k + '"><b>' + c[k] + '</b><span>' + label + '</span></button>'; };
+  return '<div class="sstats">' + t('all', '', 'Giấy tờ') + t('expired', 'red', 'Đã hết hạn') + t('soon', 'amber', 'Sắp hết hạn') + t('missing', 'violet', 'Còn thiếu') + '</div>';
+}
+function docSortMode() {
+  if (!S.docSort) { try { S.docSort = localStorage.getItem('hst_docsort'); } catch (e) {} }
+  return S.docSort === 'macdinh' ? 'macdinh' : 'han';
+}
+// "Hạn gần nhất": đã hết hạn, sắp hết hạn, còn hạn (ngày gần trước), còn thiếu, chưa có, vô thời hạn. "Mặc định": theo thứ tự loại giấy.
+function sortGroups(groups, mode) {
+  var list = groups.map(function (g, i) { return { g: g, i: i }; });
+  if (mode === 'han') {
+    var rank = { expired: 0, soon: 1, ok: 2, missing: 3, none: 4, nolimit: 5 };
+    list.sort(function (a, b) {
+      var ra = rank[grpBucket(a.g)], rb = rank[grpBucket(b.g)];
+      if (ra !== rb) return ra - rb;
+      var da = (a.g.current[0] || {}).ngay_het_han || '', db = (b.g.current[0] || {}).ngay_het_han || '';
+      if (da !== db) return da < db ? -1 : 1;
+      return a.i - b.i;
+    });
+  }
+  return list.map(function (x) { return x.g; });
 }
 
 /* ---------------- chi tiết một loại giấy tờ của tàu ---------------- */

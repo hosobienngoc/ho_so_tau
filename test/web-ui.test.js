@@ -353,3 +353,42 @@ test('GitHub Pages: điện thoại còn giữ trang cũ thì tự tải bản m
   await ctx.close();
   assert.deepEqual(errors, []);
 });
+
+test('GitHub Pages: trang tàu có thống kê dưới tên tàu, giấy sắp hết hạn lên đầu, nút đổi cách sắp xếp, lọc theo ô thống kê', async () => {
+  const env = srv.env;
+  const tok = env.ok(null, 'login', { username: 'admin', password: '2468' }).token;
+  const jpg = fs.readFileSync(path.join(FX, 'dangkiem.jpg')).toString('base64');
+  const up = [{ name: 'a.jpg', mime: 'image/jpeg', data: jpg }];
+  env.ok(tok, 'saveShip', { isNew: true, ma_tau: 'BN-88', ten_tau: 'Biển Ngọc 88' });
+  env.ok(tok, 'saveDoc', { ma_tau: 'BN-88', ma_loai: 'DANG_KY', so_hieu: 'DK-88', ngay_cap: '2020-01-01', uploads: up });
+  env.ok(tok, 'saveDoc', { ma_tau: 'BN-88', ma_loai: 'DANG_KIEM', so_hieu: 'ĐK-88', ngay_cap: '2026-01-01', ngay_het_han: '2028-01-01', uploads: up });
+  env.ok(tok, 'saveDoc', { ma_tau: 'BN-88', ma_loai: 'BAO_HIEM', so_hieu: 'BH-88', ngay_cap: '2025-12-25', ngay_het_han: '2026-12-25', uploads: up });
+  const order = (p) => p.$$eval('#groups .group-h h3', (hs) => hs.map((h) => h.textContent));
+  for (const [name, opts] of [['may-tinh', { viewport: { width: 1280, height: 900 } }], ['dien-thoai', { ...require('playwright').devices['iPhone 13'] }]]) {
+    const { ctx, p } = await newPage(opts);
+    await p.goto(srv.webUrl + '?tau=BN-88');
+    await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+    await p.waitForSelector('.sstats');
+    const st = await p.$$eval('.sstat', (b) => b.map((x) => x.dataset.sf + '=' + x.querySelector('b').textContent));
+    assert.deepEqual(st, ['all=3', 'expired=0', 'soon=1', 'missing=1']);
+    // mặc định: sắp hết hạn lên đầu, vô thời hạn xuống cuối
+    assert.deepEqual(await order(p), ['Bảo hiểm', 'Đăng kiểm', 'Vệ sinh an toàn thực phẩm', 'Đăng ký']);
+    await shot('w11-thong-ke-sap-xep-' + name, p);
+    await p.click('[data-sort=macdinh]');
+    assert.deepEqual(await order(p), ['Đăng ký', 'Đăng kiểm', 'Vệ sinh an toàn thực phẩm', 'Bảo hiểm']);
+    await p.reload(); await p.waitForSelector('.sstats');
+    assert.deepEqual(await order(p), ['Đăng ký', 'Đăng kiểm', 'Vệ sinh an toàn thực phẩm', 'Bảo hiểm'], 'nhớ lựa chọn sắp xếp');
+    await p.click('[data-sort=han]');
+    // bấm ô "Sắp hết hạn" để lọc, bấm lại để bỏ lọc
+    await p.click('.sstat[data-sf=soon]');
+    assert.deepEqual(await order(p), ['Bảo hiểm']);
+    await p.click('.sstat[data-sf=soon]');
+    assert.equal((await order(p)).length, 4);
+    // nút trong nhóm vẫn hoạt động sau khi sắp xếp lại
+    await p.click('#groups .group-h [data-renew]');
+    await p.waitForSelector('#dSo');
+    await p.click('#dCancel');
+    await ctx.close();
+  }
+  assert.deepEqual(errors, []);
+});
