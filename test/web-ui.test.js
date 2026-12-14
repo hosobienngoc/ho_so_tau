@@ -293,3 +293,42 @@ test('GitHub Pages: tự đọc ngày hết hạn từ ảnh (Google nhận dạ
   await ctx.close();
   assert.deepEqual(errors, []);
 });
+
+test('GitHub Pages: bấm giấy cần gia hạn ở Tổng quan mở thẳng chi tiết giấy tờ, xem file và cập nhật bản mới', async () => {
+  const env = srv.env;
+  const tok = env.ok(null, 'login', { username: 'admin', password: '2468' }).token;
+  const jpg = fs.readFileSync(path.join(FX, 'dangkiem.jpg')).toString('base64');
+  env.ok(tok, 'saveShip', { isNew: true, ma_tau: 'BN-77', ten_tau: 'Biển Ngọc 77', cong_khai: true });
+  env.ok(tok, 'saveDoc', { ma_tau: 'BN-77', ma_loai: 'BAO_HIEM', so_hieu: 'BH-SAP-HET', ngay_cap: '2025-12-20', ngay_het_han: '2026-12-20', cong_khai: true, uploads: [{ name: 'bh.jpg', mime: 'image/jpeg', data: jpg }] });
+  const { ctx, p } = await newPage({ ...require('playwright').devices['iPhone 13'] });
+  await p.goto(srv.webUrl);
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForSelector('.stats');
+  await p.locator('tr[data-loai="BAO_HIEM"]', { hasText: 'BH-SAP-HET' }).first().click();
+  await p.waitForSelector('.docview');
+  assert.match(await p.textContent('.docview h1'), /Bảo hiểm/);
+  assert.match(await p.textContent('#back'), /Tổng quan/);
+  await p.waitForSelector('#docPrev .pv-b canvas');
+  await shot('w10-chi-tiet-giay-to', p);
+  // bấm trang để phóng to
+  await p.click('#docPrev .pv');
+  await p.waitForSelector('.viewer-b canvas');
+  await p.click('[data-a=close]');
+  // cập nhật bản mới ngay tại đây
+  await p.click('#docNew');
+  await p.waitForSelector('#dSo');
+  assert.match(await p.textContent('.modal-h h2'), /Gia hạn Bảo hiểm/);
+  await p.fill('#dSo', 'BH-MOI'); await p.fill('#dCap', '2026-12-10'); await p.fill('#dHet', '2027-12-20');
+  await p.setInputFiles('#dFiles', [path.join(FX, 'baohiem.pdf')]);
+  await p.waitForSelector('#flist .fitem');
+  await p.click('#dSave');
+  await p.locator('.toast', { hasText: /Đã lưu/ }).waitFor();
+  await p.waitForFunction(() => /BH-MOI/.test((document.querySelector('.docview') || {}).textContent || ''));
+  assert.match(await p.textContent('details.hist'), /BH-SAP-HET/);
+  await p.waitForSelector('#docPrev .pv-b canvas.pdfpage');
+  await p.click('#back');
+  await p.waitForSelector('.stats');
+  assert.equal(await p.locator('tr', { hasText: 'BH-SAP-HET' }).count(), 0, 'đã gia hạn thì không còn trong danh sách cần gia hạn');
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});

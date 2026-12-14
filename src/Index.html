@@ -109,6 +109,18 @@ h3{font-size:15px;margin:0}
 .fbtn:hover{border-color:var(--brand)}
 .empty{padding:16px 18px;color:var(--ink2)}
 .hist{padding:8px 18px 14px;background:#FCFAFA}
+.doc-top{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-start;border-bottom:1px solid var(--line)}
+.doc-act{display:flex;flex-direction:column;gap:6px;align-items:flex-end;max-width:320px}
+.btn.big{padding:12px 20px;font-size:16px}
+.docview .doc .btn.pri[data-renew]{display:none}
+.docprev{display:flex;flex-direction:column;gap:14px}
+.pv{cursor:zoom-in;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#f6f4f4}
+.pv-h{padding:6px 12px;background:#fff;border-bottom:1px solid var(--line)}
+.pv-b{display:flex;justify-content:center;min-height:120px;align-items:center}
+.pv-b.pdf{background:#4a4a4a;display:block;max-height:85vh;overflow:auto}
+.pv-b .pdfpages{display:flex;flex-direction:column;align-items:center;gap:10px;padding:10px}
+.pv-b canvas{max-width:100%;height:auto;display:block}
+.pv-b canvas.pdfpage{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
 .hist summary{cursor:pointer;color:var(--ink2);font-weight:600;padding:6px 0}
 .pubbox{background:var(--brand-ll);border:1px dashed #D9B9BF;border-radius:10px;padding:12px 14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .pubbox input{flex:1;min-width:220px;border:1px solid var(--line);border-radius:7px;padding:7px 10px;background:#fff;font-size:12.5px}
@@ -228,6 +240,8 @@ input.ocr-fill{background:#fffbe0;box-shadow:0 0 0 2px #f5d34a inset}
 .pub-list{max-width:760px;margin:0 auto;padding:10px 16px 50px;display:grid;gap:12px}
 .foot{text-align:center;color:var(--ink2);font-size:12px;padding:20px}
 @media (max-width:820px){
+  .doc-act{max-width:none;width:100%;align-items:stretch}
+  .doc-act .btn.big{width:100%;min-height:52px}
   .stats{grid-template-columns:1fr 1fr}
   .top-in{gap:10px;padding:8px 12px}
   .brand span{display:none}
@@ -420,11 +434,12 @@ function shell() {
 
 function go(view, arg) {
   S.view = view;
-  $$('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === view || (view === 'ship' && b.dataset.v === 'ships')); });
+  $$('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === view || ((view === 'ship' || view === 'doc') && b.dataset.v === (view === 'doc' && arg && arg.from === 'dash' ? 'dash' : 'ships'))); });
   window.scrollTo(0, 0);
   if (view === 'dash') return viewDash();
   if (view === 'ships') return viewShips();
   if (view === 'ship') return viewShip(arg);
+  if (view === 'doc') return viewDoc(arg);
   if (view === 'admin') return viewAdmin(arg);
 }
 
@@ -526,7 +541,7 @@ function viewDash() {
   call('dashboard', {}).then(function (d) {
     var c = d.counts;
     var rows = d.items.map(function (x) {
-      return '<tr class="click" data-ship="' + esc(x.ma_tau) + '"><td><b>' + esc(x.ten_tau) + '</b><div class="small muted">' + esc(x.ma_tau) + '</div></td><td>' + esc(x.ten_loai) +
+      return '<tr class="click" data-ship="' + esc(x.ma_tau) + '" data-loai="' + esc(x.ma_loai || '') + '"><td><b>' + esc(x.ten_tau) + '</b><div class="small muted">' + esc(x.ma_tau) + '</div></td><td>' + esc(x.ten_loai) +
         (x.so_hieu ? '<div class="small muted">Số ' + esc(x.so_hieu) + '</div>' : '') + '</td><td class="nowrap">' + vn(x.ngay_het_han) + '</td><td>' + chip(x.status, x.status_label) + '</td></tr>';
     }).join('');
     var mg = [], mIdx = {};
@@ -549,10 +564,15 @@ function viewDash() {
       '<div class="card"><div class="card-b"><h2>Giấy bắt buộc còn thiếu</h2></div>' +
       (miss ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:30%">Tàu</th><th>Giấy bắt buộc chưa có</th></tr></thead><tbody>' + miss + '</tbody></table></div>' : '<div class="empty">Tất cả tàu đã có đủ giấy bắt buộc.</div>') +
       '</div>';
-    $$('tr[data-ship]', main).forEach(function (tr) { tr.onclick = function () { go('ship', tr.dataset.ship); }; });
+    $$('tr[data-ship]', main).forEach(openRow);
     drawCalendar($('#calCard'), d.calendar || [], d.today);
     $$('.stat', main).forEach(function (b) { b.onclick = function () { S.shipFilter = b.dataset.f; go('ships'); }; });
   }).catch(function (e) { main.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+// Dòng giấy tờ ở Tổng quan / lịch: mở thẳng chi tiết giấy tờ đó (dòng không có loại giấy thì mở tàu)
+function openRow(tr) {
+  tr.onclick = function () { if (tr.dataset.loai) go('doc', { ma_tau: tr.dataset.ship, ma_loai: tr.dataset.loai, from: S.view }); else go('ship', tr.dataset.ship); };
 }
 
 /* ---------------- lịch hết hạn ---------------- */
@@ -585,7 +605,7 @@ function drawCalendar(card, events, today) {
     var list = sel ? (byDay[sel] || []) : inMonth;
     var listHtml = list.length ? '<table class="tbl"><thead><tr><th>Ngày hết hạn</th><th>Tàu</th><th>Giấy tờ</th><th>Tình trạng</th></tr></thead><tbody>' + list.map(function (e) {
       var st = e.d <= today ? 'expired' : e.status;
-      return '<tr class="click" data-ship="' + esc(e.ma_tau) + '"><td class="nowrap">' + vn(e.d) + '</td><td><b>' + esc(e.ten_tau) + '</b></td><td>' + esc(e.ten_loai) + (e.so_hieu ? '<div class="small muted">Số ' + esc(e.so_hieu) + '</div>' : '') + '</td><td>' + chip(st, st === 'ok' ? 'Còn hạn' : null) + '</td></tr>';
+      return '<tr class="click" data-ship="' + esc(e.ma_tau) + '" data-loai="' + esc(e.ma_loai || '') + '"><td class="nowrap">' + vn(e.d) + '</td><td><b>' + esc(e.ten_tau) + '</b></td><td>' + esc(e.ten_loai) + (e.so_hieu ? '<div class="small muted">Số ' + esc(e.so_hieu) + '</div>' : '') + '</td><td>' + chip(st, st === 'ok' ? 'Còn hạn' : null) + '</td></tr>';
     }).join('') + '</tbody></table>' : '<div class="empty">' + (sel ? 'Không có giấy nào hết hạn ngày ' + vn(sel) + '.' : 'Không có giấy nào hết hạn trong ' + MONTHS[cur.m].toLowerCase() + '.') + '</div>';
     card.innerHTML = '<div class="card-b cal-head"><h2>Lịch hết hạn giấy tờ</h2><div class="spacer"></div><div class="cal-nav">' +
       '<button class="btn sm" data-cal="-1" aria-label="Tháng trước">‹</button><b class="cal-title">' + MONTHS[cur.m] + ' / ' + cur.y + '</b><button class="btn sm" data-cal="1" aria-label="Tháng sau">›</button>' +
@@ -596,7 +616,7 @@ function drawCalendar(card, events, today) {
     $$('[data-cal]', card).forEach(function (b) { b.onclick = function () { var k = +b.dataset.cal; sel = null; if (!k) cur = { y: ty, m: tm }; else { var m = cur.m + k; cur = { y: cur.y + Math.floor(m / 12), m: (m % 12 + 12) % 12 }; } render(); }; });
     $$('.cal-c.has', card).forEach(function (c) { c.onclick = function () { sel = sel === c.dataset.day ? null : c.dataset.day; render(); }; });
     $$('[data-clear]', card).forEach(function (b) { b.onclick = function () { sel = null; render(); }; });
-    $$('tr[data-ship]', card).forEach(function (tr) { tr.onclick = function () { go('ship', tr.dataset.ship); }; });
+    $$('tr[data-ship]', card).forEach(openRow);
   };
   render();
 }
@@ -717,16 +737,83 @@ function drawShip(d) {
     });
   };
   if ($('#editShip')) $('#editShip').onclick = function () { shipForm(s, function () { viewShip(s.ma_tau); }); };
+  bindDocs(main, d, function () { viewShip(s.ma_tau); });
+}
+
+/* ---------------- chi tiết một loại giấy tờ của tàu ---------------- */
+function viewDoc(a) {
+  var main = $('#main');
+  main.innerHTML = loading();
+  var fromDash = a.from === 'dash';
+  var back = function () { if (fromDash) go('dash'); else go('ship', a.ma_tau); };
+  call('getShip', { ma_tau: a.ma_tau }).then(function (d) {
+    var g = d.groups.filter(function (x) { return x.ma_loai === a.ma_loai; })[0];
+    if (!g) throw new Error('Không tìm thấy loại giấy này trên tàu.');
+    var s = d.ship, isAdmin = S.user.vai_tro === 'admin', cur = g.current[0];
+    var act = d.can_edit ? (cur ? '<button class="btn pri big" id="docNew" data-renew="' + esc(cur.id) + '">📷 Cập nhật giấy tờ mới</button>' : '<button class="btn pri big" id="docNew" data-add="' + esc(g.ma_loai) + '">📷 Thêm giấy tờ</button>') : '';
+    main.innerHTML =
+      '<div class="row" style="margin-bottom:12px"><button class="btn ghost sm" id="back">← ' + (fromDash ? 'Tổng quan' : esc(s.ten_tau)) + '</button><div class="spacer"></div><button class="btn ghost sm" id="toShip">Xem cả tàu ›</button></div>' +
+      '<div class="card docview"><div class="card-b doc-top"><div style="flex:1;min-width:200px">' +
+      '<div class="small muted">' + esc(s.ten_tau) + ' · ' + esc(s.ma_tau) + '</div>' +
+      '<div class="row" style="gap:8px;margin:2px 0 0"><h1 style="margin:0">' + esc(g.ten_loai) + '</h1>' + chip(g.status === 'none' ? 'none' : g.status, g.status === 'ok' ? 'Còn hạn' : g.status === 'none' ? 'Chưa có' : null) + '</div></div>' +
+      (act ? '<div class="doc-act">' + act + (cur ? '<div class="small muted">Bản hiện tại được giữ lại trong mục "Bản cũ" bên dưới.</div>' : '') + '</div>' : '') + '</div>' +
+      (g.current.map(function (x) { return docHtml(x, d.can_edit, isAdmin, false); }).join('') || '<div class="empty">Tàu chưa có giấy tờ này.</div>') +
+      (cur && cur.files.length ? '<div class="card-b"><h3 style="margin:0 0 10px">File giấy tờ <span class="small muted" style="font-weight:500">· bấm vào trang để phóng to</span></h3><div class="docprev" id="docPrev"></div></div>' : '') + '</div>' +
+      (g.history.length ? '<div class="card"><details class="hist" open><summary>Bản cũ đã thay thế (' + g.history.length + ') <span class="small" style="font-weight:500">· chỉ người đăng nhập xem được</span></summary>' + g.history.map(function (x) { return docHtml(x, false, false, true); }).join('') + '</details></div>' : '');
+    $('#back').onclick = back;
+    $('#toShip').onclick = function () { go('ship', s.ma_tau); };
+    bindDocs(main, d, function () { viewDoc(a); });
+    if (cur && $('#docPrev')) previewFiles($('#docPrev'), cur, s.ten_tau);
+  }).catch(function (e) {
+    main.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div><button class="btn" id="bk">← Quay lại</button>';
+    $('#bk').onclick = back;
+  });
+}
+
+// Hiện thẳng các trang của giấy tờ (ảnh, PDF) ngay trên màn hình chi tiết
+function previewFiles(host, doc, tenTau) {
+  var cache = {}, max = 6;
+  var fetcher = function (fid) { return cache[fid] || (cache[fid] = call('getFile', { fileId: fid }).catch(function (e) { delete cache[fid]; throw e; })); };
+  var alive = function () { return document.body.contains(host); };
+  var files = doc.files.slice(0, max);
+  host.innerHTML = files.map(function (f, i) {
+    return '<div class="pv" data-i="' + i + '"><div class="pv-h small muted">Trang ' + (i + 1) + ' / ' + doc.files.length + ' · ' + (/pdf/.test(f.mime) ? 'PDF' : 'Ảnh') + '</div><div class="pv-b"><div class="loading"><div class="spin"></div>Đang tải…</div></div></div>';
+  }).join('') + (doc.files.length > max ? '<div class="small muted">Còn ' + (doc.files.length - max) + ' file nữa: bấm các nút file ở trên để xem.</div>' : '');
+  $$('.pv', host).forEach(function (el) { el.onclick = function () { openViewer(doc.files, files[+el.dataset.i].id, fetcher, doc.ten_loai + ' · ' + tenTau); }; });
+  var chain = Promise.resolve();
+  files.forEach(function (f, i) {
+    chain = chain.then(function () {
+      if (!alive()) return;
+      var box = $('.pv[data-i="' + i + '"] .pv-b', host);
+      return fetcher(f.id).then(function (r) {
+        var bin = atob(r.data), arr = new Uint8Array(bin.length);
+        for (var k = 0; k < bin.length; k++) arr[k] = bin.charCodeAt(k);
+        if (/^image\//.test(r.mime) && !/hei[cf]/.test(r.mime)) {
+          return decodeImage(new Blob([arr], { type: r.mime })).then(function (bmp) {
+            var c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; c.className = 'pv-img';
+            c.getContext('2d').drawImage(bmp, 0, 0); if (bmp.close) bmp.close();
+            box.innerHTML = ''; box.appendChild(c);
+          });
+        }
+        if (/pdf/.test(r.mime)) { box.classList.add('pdf'); return renderPdf(box, arr, alive); }
+        box.innerHTML = '<div class="small muted" style="padding:14px">Không xem trước được loại file này. Bấm để tải về.</div>';
+      }).catch(function (e) { box.innerHTML = '<div class="small" style="padding:14px;color:var(--red)">Không mở được file: ' + esc(errMsg(e)) + '</div>'; });
+    });
+  });
+}
+
+function bindDocs(main, d, reload) {
+  var s = d.ship;
   var byId = {};
   d.groups.forEach(function (g) { g.current.concat(g.history).forEach(function (x) { byId[x.id] = x; }); });
-  $$('[data-add]', main).forEach(function (b) { b.onclick = function () { docForm({ ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: b.dataset.add }, function () { viewShip(s.ma_tau); }); }; });
-  $$('[data-edit]', main).forEach(function (b) { b.onclick = function () { var x = byId[b.dataset.edit]; docForm({ doc: x, ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: x.ma_loai }, function () { viewShip(s.ma_tau); }); }; });
-  $$('[data-renew]', main).forEach(function (b) { b.onclick = function () { var x = byId[b.dataset.renew]; docForm({ renew: x, ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: x.ma_loai }, function () { viewShip(s.ma_tau); }); }; });
+  $$('[data-add]', main).forEach(function (b) { b.onclick = function () { docForm({ ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: b.dataset.add }, function () { reload(); }); }; });
+  $$('[data-edit]', main).forEach(function (b) { b.onclick = function () { var x = byId[b.dataset.edit]; docForm({ doc: x, ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: x.ma_loai }, function () { reload(); }); }; });
+  $$('[data-renew]', main).forEach(function (b) { b.onclick = function () { var x = byId[b.dataset.renew]; docForm({ renew: x, ma_tau: s.ma_tau, ten_tau: s.ten_tau, ma_loai: x.ma_loai }, function () { reload(); }); }; });
   $$('[data-del]', main).forEach(function (b) {
     b.onclick = function () {
       var x = byId[b.dataset.del];
       confirmBox('Xóa hồ sơ', 'Xóa "' + x.ten_loai + (x.so_hieu ? ' số ' + x.so_hieu : '') + '"? File sẽ được chuyển vào thư mục lưu trữ, không mất hẳn.' + (x.hieu_luc === 'Hiện hành' ? ' Nếu có bản cũ trước đó, bản cũ sẽ trở lại làm bản hiện hành.' : ''), 'Xóa', true).then(function (ok) {
-        if (!ok) return; call('deleteDoc', { id: x.id }).then(function () { toast('Đã xóa hồ sơ.'); viewShip(s.ma_tau); }).catch(function (e) { toast(errMsg(e), true); });
+        if (!ok) return; call('deleteDoc', { id: x.id }).then(function () { toast('Đã xóa hồ sơ.'); reload(); }).catch(function (e) { toast(errMsg(e), true); });
       });
     };
   });

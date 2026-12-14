@@ -725,7 +725,7 @@ function hDashboard_(u) {
   items.forEach(function (d) { counts[d.status]++; });
   sums.forEach(function (x) { if (x.overall === 'ok') counts.ok_ships++; });
   var calendar = T_('HoSo').filter(function (d) { return isLive_(d) && d.ngay_het_han && shipNames[d.ma_tau] !== undefined; })
-    .map(function (d) { var st = docStatus_(d, today, threshold); return { d: d.ngay_het_han, ma_tau: d.ma_tau, ten_tau: shipNames[d.ma_tau], ten_loai: (types[d.ma_loai] || {}).ten_loai || d.ma_loai, so_hieu: d.so_hieu, status: st.code }; })
+    .map(function (d) { var st = docStatus_(d, today, threshold); return { d: d.ngay_het_han, ma_tau: d.ma_tau, ma_loai: d.ma_loai, ten_tau: shipNames[d.ma_tau], ten_loai: (types[d.ma_loai] || {}).ten_loai || d.ma_loai, so_hieu: d.so_hieu, status: st.code }; })
     .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
   return { today: today, threshold: threshold, counts: counts, items: items.slice(0, 200), missing: missing.slice(0, 200), calendar: calendar.slice(0, 3000) };
 }
