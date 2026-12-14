@@ -686,11 +686,11 @@ function drawShip(d) {
 
   var groups = d.groups.map(function (g) {
     var docs = g.current.map(function (x) { return docHtml(x, d.can_edit, isAdmin, false); }).join('');
-    var hist = g.history.length ? '<details class="hist"><summary>Bản cũ đã thay thế (' + g.history.length + ')</summary>' + g.history.map(function (x) { return docHtml(x, false, false, true); }).join('') + '</details>' : '';
+    var hist = g.history.length ? '<details class="hist" open><summary>Bản cũ đã thay thế (' + g.history.length + ') <span class="small" style="font-weight:500">· chỉ người đăng nhập xem được, trang công khai chỉ hiện bản mới nhất</span></summary>' + g.history.map(function (x) { return docHtml(x, false, false, true); }).join('') + '</details>' : '';
     return '<div class="card"><div class="group-h"><h3>' + esc(g.ten_loai) + '</h3>' +
       (g.bat_buoc ? '<span class="chip gray">Bắt buộc</span>' : '') + (g.co_thoi_han ? '' : '<span class="chip gray">Vô thời hạn</span>') +
       '<div class="spacer"></div>' + chip(g.status === 'none' ? 'none' : g.status, g.status === 'ok' ? 'Còn hạn' : g.status === 'none' ? 'Chưa có' : null) +
-      (d.can_edit ? '<button class="btn sm" data-add="' + esc(g.ma_loai) + '">+ Thêm</button>' : '') + '</div>' +
+      (d.can_edit ? (g.current.length ? '<button class="btn sm" data-renew="' + esc(g.current[0].id) + '" title="Bản mới thay bản hiện tại; bản hiện tại được giữ lại bên dưới">+ Bản mới</button>' : '<button class="btn sm" data-add="' + esc(g.ma_loai) + '">+ Thêm</button>') : '') + '</div>' +
       (docs || '<div class="empty">Chưa có giấy tờ này.</div>') + hist + '</div>';
   }).join('');
   main.innerHTML = head + '<div class="groups">' + groups + '</div>';
@@ -718,7 +718,7 @@ function drawShip(d) {
   $$('[data-del]', main).forEach(function (b) {
     b.onclick = function () {
       var x = byId[b.dataset.del];
-      confirmBox('Xóa hồ sơ', 'Xóa "' + x.ten_loai + (x.so_hieu ? ' số ' + x.so_hieu : '') + '"? File sẽ được chuyển vào thư mục lưu trữ, không mất hẳn.', 'Xóa', true).then(function (ok) {
+      confirmBox('Xóa hồ sơ', 'Xóa "' + x.ten_loai + (x.so_hieu ? ' số ' + x.so_hieu : '') + '"? File sẽ được chuyển vào thư mục lưu trữ, không mất hẳn.' + (x.hieu_luc === 'Hiện hành' ? ' Nếu có bản cũ trước đó, bản cũ sẽ trở lại làm bản hiện hành.' : ''), 'Xóa', true).then(function (ok) {
         if (!ok) return; call('deleteDoc', { id: x.id }).then(function () { toast('Đã xóa hồ sơ.'); viewShip(s.ma_tau); }).catch(function (e) { toast(errMsg(e), true); });
       });
     };
@@ -789,9 +789,9 @@ function docForm(o, done) {
     var t = types.filter(function (x) { return x.ma_loai === o.ma_loai; })[0];
     if (!t) { toast('Không tìm thấy loại giấy.', true); return; }
     var edit = o.doc || null, renew = o.renew || null, src = edit || {};
-    var title = (edit ? 'Sửa ' : renew ? 'Gia hạn ' : 'Thêm ') + t.ten_loai;
+    var title = (edit ? 'Sửa ' : renew ? (t.co_thoi_han ? 'Gia hạn ' : 'Bản mới: ') : 'Thêm ') + t.ten_loai;
     var m = modal(title,
-      '<div id="dfErr"></div><div class="small muted" style="margin:-4px 0 12px">Tàu <b>' + esc(o.ten_tau) + '</b>' + (renew ? ' · Bản mới sẽ thay thế bản số ' + esc(renew.so_hieu || renew.id) + ' (bản cũ được lưu lại trong lịch sử)' : '') + '</div>' +
+      '<div id="dfErr"></div><div class="small muted" style="margin:-4px 0 12px">Tàu <b>' + esc(o.ten_tau) + '</b>' + (renew ? ' · Bản mới sẽ thay thế bản ' + (renew.so_hieu ? 'số ' + esc(renew.so_hieu) : 'hiện tại') + '. Bản cũ và file scan cũ vẫn được giữ, hiện bên dưới bản mới; trang công khai chỉ hiện bản mới.' : '') + '</div>' +
       '<form class="form" id="dfF">' +
       '<div class="fld full"><label>Ảnh chụp / file PDF' + (edit ? '' : ' *') + '</label>' +
       '<div class="upl-btns"><button type="button" class="btn upl-cam" id="dCam"><span class="ic">📷</span><span id="dCamT">Chụp ảnh</span><span class="sub">Mở máy ảnh</span></button>' +
