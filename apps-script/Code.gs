@@ -443,6 +443,10 @@ function doGet(e) {
  * {"token": "...", "action": "...", "payload": {...}}. Trả về cùng định dạng với api().
  */
 function doPost(e) {
+  if (e && e.parameter && e.parameter.zalo_hook) {
+    try { zaloWebhook_(e); } catch (err) { console.error('zaloWebhook', err && err.message ? err.message : err); }
+    return ContentService.createTextOutput('{"ok":true}').setMimeType(ContentService.MimeType.JSON);
+  }
   var out;
   try {
     var body = e && e.postData ? JSON.parse(e.postData.contents || '{}') : {};
@@ -1291,6 +1295,7 @@ function hSaveConfig_(u, p) {
   });
   var sec = p.secrets || {};
   SECRET_KEYS.forEach(function (k) { if (sec[k]) props_().setProperty(k, String(sec[k]).trim()); });
+  if (sec.ZALO_BOT_TOKEN) { props_().deleteProperty('ZALO_BOT_HOOK_URL'); props_().deleteProperty('ZALO_BOT_DA_DOC'); }
   CTX.config = null;
   if ((vals.gio_nhac !== undefined && String(config_().gio_nhac) !== String(oldHour)) || zaloBotOn_() !== oldBot) installTriggers_();
   logAction_(u, 'sua_cau_hinh', '', Object.keys(vals).join(', '));
@@ -1523,7 +1528,7 @@ function zaloBotCall_(method, payload) {
   });
   var j = {}; try { j = JSON.parse(resp.getContentText() || '{}'); } catch (e) { /* */ }
   // getUpdates: Zalo trả 408 khi không có tin mới trong thời gian chờ — không phải lỗi
-  if (method === 'getUpdates' && j.ok !== true && (j.error_code === 408 || resp.getResponseCode() === 408)) return null;
+  if (method === 'getUpdates' && j.ok !== true && (String(j.error_code) === '408' || resp.getResponseCode() === 408)) return null;
   if (j.ok !== true) {
     var code = j.error_code || resp.getResponseCode();
     var why = j.description || j.message || '';
@@ -1537,8 +1542,39 @@ function zaloPendingList_() { try { var a = JSON.parse(prop_('ZALO_BOT_CHO') || 
 function zaloPendingSave_(list) { props_().setProperty('ZALO_BOT_CHO', JSON.stringify(list.slice(-30))); }
 
 /** Đọc tin mới gửi tới bot: người chưa liên kết vào danh sách chờ, bot trả lời hướng dẫn. */
-function zaloBotSync_() {
-  var seen = []; try { seen = JSON.parse(prop_('ZALO_BOT_DA_DOC') || '[]'); } catch (e) { seen = []; }
+function zaloSeen_() { try { var a = JSON.parse(prop_('ZALO_BOT_DA_DOC') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+
+/* Nhận tin qua webhook: Zalo gửi mỗi tin tới doPost của ứng dụng web này ngay khi có người nhắn bot.
+ * Link webhook kèm mã bí mật (?zalo_hook=…) vì Apps Script không đọc được header. */
+function zaloHookSecret_() {
+  var k = prop_('ZALO_BOT_HOOK');
+  if (!k) { k = randomToken_().slice(0, 40); props_().setProperty('ZALO_BOT_HOOK', k); }
+  return k;
+}
+
+function zaloSetWebhook_() {
+  var base = '';
+  try { base = ScriptApp.getService().getUrl() || ''; } catch (e) { base = ''; }
+  if (!/\/exec$/.test(base)) fail_('Không lấy được link ứng dụng web (/exec). Hãy mở hệ thống qua link đã triển khai rồi thử lại.');
+  var url = base + '?zalo_hook=' + zaloHookSecret_();
+  zaloBotCall_('setWebhook', { url: url, secret_token: zaloHookSecret_() });
+  props_().setProperty('ZALO_BOT_HOOK_URL', url);
+  return url;
+}
+
+/** doPost gọi khi Zalo đẩy tin tới. */
+function zaloWebhook_(e) {
+  var key = prop_('ZALO_BOT_HOOK');
+  if (!key || e.parameter.zalo_hook !== key) return;
+  resetCtx_();
+  var body = {}; try { body = JSON.parse((e.postData && e.postData.contents) || '{}'); } catch (x) { return; }
+  var up = body && body.result && body.result.message ? body.result : body;
+  withLock_(function () { zaloProcessUpdates_([up]); });
+}
+
+/** Đọc tin bằng getUpdates (chỉ dùng khi chưa đặt được webhook). */
+function zaloPollUpdates_() {
+  var seen = zaloSeen_();
   // Zalo trả mỗi lần một tin; đọc lần lượt tới khi hết tin mới (408) hoặc gặp lại tin đã đọc
   var ups = [], got = [];
   for (var i = 0; i < 30; i++) {
@@ -1554,6 +1590,16 @@ function zaloBotSync_() {
     ups = ups.concat(batch);
     if (!fresh.length) break;
   }
+  return ups;
+}
+
+function zaloBotSync_() {
+  if (prop_('ZALO_BOT_HOOK_URL')) return zaloPendingList_(); // tin đã về qua webhook
+  return zaloProcessUpdates_(zaloPollUpdates_());
+}
+
+function zaloProcessUpdates_(ups) {
+  var seen = zaloSeen_();
   var cho = zaloPendingList_();
   var users = T_('NguoiDung');
   var name = config_().ten_he_thong || APP.NAME;
@@ -1596,7 +1642,14 @@ function zaloBotSync() {
 
 function hZaloPending_() {
   var err = '';
-  if (prop_('ZALO_BOT_TOKEN')) { try { zaloBotSync_(); } catch (e) { err = e.message; } }
+  if (prop_('ZALO_BOT_TOKEN')) {
+    if (!prop_('ZALO_BOT_HOOK_URL')) {
+      try { zaloSetWebhook_(); } catch (e) {
+        try { zaloBotSync_(); } catch (e2) { err = e2.message; }
+        if (!err && !zaloPendingList_().length) err = 'Chưa đặt được webhook Zalo: ' + e.message;
+      }
+    }
+  }
   else err = 'Chưa nhập ZALO_BOT_TOKEN trong Quản trị → Cấu hình.';
   var linked = {}; T_('NguoiDung').all().forEach(function (u) { if (u.zalo_id) linked[u.zalo_id] = u.username; });
   return { cho: zaloPendingList_().filter(function (c) { return !linked[c.id]; }).reverse(), loi: err };

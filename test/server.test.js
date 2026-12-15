@@ -402,7 +402,8 @@ test('Zalo Bot getUpdates: mỗi lần một tin, 408 nghĩa là hết tin mới
   ];
   let polls = 0;
   env.state.fetchResponder = (url) => {
-    if (/getUpdates/.test(url)) { polls++; const u = queue.shift(); return u ? { code: 200, body: JSON.stringify({ ok: true, result: u }) } : { code: 200, body: JSON.stringify({ ok: false, error_code: 408, description: 'Request timeout' }) }; }
+    if (/setWebhook/.test(url)) return { code: 200, body: JSON.stringify({ ok: false, error_code: 400, description: 'webhook không dùng được' }) };
+    if (/getUpdates/.test(url)) { polls++; const u = queue.shift(); return u ? { code: 200, body: JSON.stringify({ ok: true, result: u }) } : { code: 200, body: JSON.stringify({ ok: false, error_code: '408', description: 'Request timeout' }) }; }
     return { code: 200, body: '{"ok":true,"result":{}}' };
   };
   env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'TRUE' }, secrets: { ZALO_BOT_TOKEN: 'T' } });
@@ -415,17 +416,46 @@ test('Zalo Bot getUpdates: mỗi lần một tin, 408 nghĩa là hết tin mới
   assert.equal(p.cho.length, 2);
 });
 
+test('Zalo Bot webhook: đặt link webhook có mã bí mật, nhận tin qua doPost, bot trả lời ngay, chống giả mạo và gửi lặp', () => {
+  const { env, admin } = withFleet();
+  const calls = [];
+  env.state.fetchResponder = (url, o) => { calls.push({ m: url.split('/').pop(), body: JSON.parse(o.payload || '{}') }); return { code: 200, body: '{"ok":true,"result":{}}' }; };
+  env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'TRUE' }, secrets: { ZALO_BOT_TOKEN: 'T' } });
+  let p = env.ok(admin, 'zaloPending');
+  assert.equal(p.loi, '');
+  const hook = calls.find((c) => c.m === 'setWebhook');
+  const key = env.state.props.ZALO_BOT_HOOK;
+  assert.ok(key && key.length >= 32);
+  assert.equal(hook.body.url, 'https://script.google.com/macros/s/TESTDEPLOY/exec?zalo_hook=' + key);
+  assert.ok(!calls.some((c) => c.m === 'getUpdates'), 'có webhook thì không gọi getUpdates');
+  const msg = (id, name, chat) => ({ event_name: 'message.text.received', message: { message_id: id, text: 'Xin chào', from: { id: chat, display_name: name, is_bot: false }, chat: { id: chat, chat_type: 'PRIVATE' } } });
+  // sai mã: bỏ qua
+  env.ctx.doPost({ parameter: { zalo_hook: 'sai' }, postData: { contents: JSON.stringify(msg('g1', 'Kẻ giả', 'Z-FAKE')) } });
+  const out = env.ctx.doPost({ parameter: { zalo_hook: key }, postData: { contents: JSON.stringify(msg('m1', 'Anh Ba', 'Z-3')) } });
+  assert.equal(JSON.parse(out.getContent()).ok, true);
+  env.ctx.doPost({ parameter: { zalo_hook: key }, postData: { contents: JSON.stringify(msg('m1', 'Anh Ba', 'Z-3')) } }); // Zalo gửi lặp
+  assert.equal(calls.filter((c) => c.m === 'sendMessage' && c.body.chat_id === 'Z-3').length, 1, 'trả lời một lần');
+  p = env.ok(admin, 'zaloPending');
+  assert.deepEqual(p.cho.map((c) => c.ten), ['Anh Ba']);
+  assert.equal(calls.filter((c) => c.m === 'setWebhook').length, 1, 'không đặt lại webhook mỗi lần');
+  // đổi token: đặt lại webhook
+  env.ok(admin, 'saveConfig', { values: {}, secrets: { ZALO_BOT_TOKEN: 'T2' } });
+  env.ok(admin, 'zaloPending');
+  assert.equal(calls.filter((c) => c.m === 'setWebhook').length, 2);
+  // API thường của doPost vẫn chạy
+  assert.equal(JSON.parse(env.ctx.doPost({}).getContent()).code, 'BAD_REQUEST');
+});
+
 test('bảng cũ thiếu cột mới (zalo_id): tự thêm cột khi dùng, không cần chạy lại setup', () => {
   const { env, admin } = withFleet();
   const sh = env.sheet('NguoiDung');
   const n = sh.data[0].indexOf('zalo_id');
   sh.data.forEach((row) => row.splice(n));
   assert.ok(!sh.data[0].includes('zalo_id'));
-  env.state.fetchResponder = (url) => (/getUpdates/.test(url)
-    ? { code: 200, body: JSON.stringify({ ok: true, result: [{ message: { message_id: 'x', text: 'hi', from: { display_name: 'Chị Xem' }, chat: { id: 'Z-X', chat_type: 'PRIVATE' } } }] }) }
-    : { code: 200, body: '{"ok":true,"result":{}}' });
+  env.state.fetchResponder = () => ({ code: 200, body: '{"ok":true,"result":{}}' });
   env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'TRUE' }, secrets: { ZALO_BOT_TOKEN: 'T' } });
-  env.ok(admin, 'zaloPending');
+  env.ok(admin, 'zaloPending'); // đặt webhook
+  env.ctx.doPost({ parameter: { zalo_hook: env.state.props.ZALO_BOT_HOOK }, postData: { contents: JSON.stringify({ event_name: 'message.text.received', message: { message_id: 'x', text: 'hi', from: { display_name: 'Chị Xem' }, chat: { id: 'Z-X', chat_type: 'PRIVATE' } } }) } });
   assert.equal(env.ok(admin, 'saveUser', { username: 'xem', ho_ten: 'Người Xem', vai_tro: 'viewer', tau: 'B', zalo_id: 'Z-X' }).zalo, true);
   assert.deepEqual(sh.data[0].slice(-2), ['zalo_id', 'zalo_ten']);
   assert.ok(env.ok(admin, 'listUsers').find((u) => u.username === 'xem').zalo);

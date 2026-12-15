@@ -100,7 +100,7 @@ Có hai cách. Nên dùng **Zalo Bot**: miễn phí, chỉ cần một tài kho�
 
 ### Bước 3: Mỗi người nhắn cho bot một lần
 
-Gửi tên bot (hoặc link bot trong Zalo Bot Creator → chọn bot → thông tin bot) cho nhân viên cần nhận nhắc. Mỗi người mở bot và nhắn một tin bất kỳ, ví dụ "Xin chào". Bạn (quản trị viên) cũng làm như vậy.
+Gửi tên bot (hoặc link bot trong Zalo Bot Creator → chọn bot → thông tin bot) cho nhân viên cần nhận nhắc. Mỗi người mở bot và nhắn một tin bất kỳ, ví dụ "Xin chào". Bạn (quản trị viên) cũng làm như vậy. Lần đầu bấm **Tải người đã nhắn bot**, hệ thống đăng ký với Zalo để từ đó mọi tin nhắn tới bot được chuyển về ngay; nếu ai đó nhắn trước lúc này thì nhờ họ nhắn lại một tin.
 
 ### Bước 4: Liên kết Zalo với tài khoản
 
@@ -121,6 +121,7 @@ Gửi tên bot (hoặc link bot trong Zalo Bot Creator → chọn bot → thông
 | --- | --- |
 | Báo "Bot Token không đúng" | Dán lại token, đủ cả phần trước và sau dấu hai chấm. |
 | Bấm "Tải người đã nhắn bot" không thấy ai | Nhờ người đó nhắn lại cho bot rồi bấm **Tải lại**. |
+| Báo "Zalo Bot báo lỗi 408" | Apps Script còn chạy bản cũ. Dán `Code.gs` mới rồi **Triển khai → Quản lý các bản triển khai → bút chì → Phiên bản: Phiên bản mới → Triển khai**. |
 | Nhân viên không nhận được tin | Kiểm tra họ có nhãn **Zalo** và là người phụ trách tàu; xem **Quản trị → Nhật ký** dòng "nhac han". |
 
 ### Zalo ZNS (trả phí, không bắt buộc)
