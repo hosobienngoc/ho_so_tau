@@ -1522,6 +1522,8 @@ function zaloBotCall_(method, payload) {
     method: 'post', contentType: 'application/json', muteHttpExceptions: true, payload: JSON.stringify(payload || {})
   });
   var j = {}; try { j = JSON.parse(resp.getContentText() || '{}'); } catch (e) { /* */ }
+  // getUpdates: Zalo trả 408 khi không có tin mới trong thời gian chờ — không phải lỗi
+  if (method === 'getUpdates' && j.ok !== true && (j.error_code === 408 || resp.getResponseCode() === 408)) return null;
   if (j.ok !== true) {
     var code = j.error_code || resp.getResponseCode();
     var why = j.description || j.message || '';
@@ -1536,9 +1538,22 @@ function zaloPendingSave_(list) { props_().setProperty('ZALO_BOT_CHO', JSON.stri
 
 /** Đọc tin mới gửi tới bot: người chưa liên kết vào danh sách chờ, bot trả lời hướng dẫn. */
 function zaloBotSync_() {
-  var r = zaloBotCall_('getUpdates', { timeout: '1' });
-  var ups = Array.isArray(r) ? r : (r ? [r] : []);
   var seen = []; try { seen = JSON.parse(prop_('ZALO_BOT_DA_DOC') || '[]'); } catch (e) { seen = []; }
+  // Zalo trả mỗi lần một tin; đọc lần lượt tới khi hết tin mới (408) hoặc gặp lại tin đã đọc
+  var ups = [], got = [];
+  for (var i = 0; i < 30; i++) {
+    var r = zaloBotCall_('getUpdates', { timeout: '2' });
+    var batch = Array.isArray(r) ? r : (r ? [r] : []);
+    if (!batch.length) break;
+    var fresh = batch.filter(function (up) {
+      var m = up && (up.message || (up.result && up.result.message));
+      var id = m && String(m.message_id || (m.chat && m.chat.id) + '|' + m.date);
+      if (!m || seen.indexOf(id) >= 0 || got.indexOf(id) >= 0) return false;
+      got.push(id); return true;
+    });
+    ups = ups.concat(batch);
+    if (!fresh.length) break;
+  }
   var cho = zaloPendingList_();
   var users = T_('NguoiDung');
   var name = config_().ten_he_thong || APP.NAME;

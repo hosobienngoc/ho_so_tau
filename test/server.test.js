@@ -394,6 +394,27 @@ test('Zalo Bot: token sai báo lỗi rõ ràng, không lộ token; bật Zalo kh
   assert.equal(env.state.sent.length, mails, 'không gửi email trùng, kể cả email nhận thêm');
 });
 
+test('Zalo Bot getUpdates: mỗi lần một tin, 408 nghĩa là hết tin mới (không báo lỗi)', () => {
+  const { env, admin } = withFleet();
+  const queue = [
+    { message: { message_id: 'a', text: 'hi', from: { display_name: 'Người A' }, chat: { id: 'Z-A', chat_type: 'PRIVATE' } } },
+    { message: { message_id: 'b', text: 'hi', from: { display_name: 'Người B' }, chat: { id: 'Z-B', chat_type: 'PRIVATE' } } }
+  ];
+  let polls = 0;
+  env.state.fetchResponder = (url) => {
+    if (/getUpdates/.test(url)) { polls++; const u = queue.shift(); return u ? { code: 200, body: JSON.stringify({ ok: true, result: u }) } : { code: 200, body: JSON.stringify({ ok: false, error_code: 408, description: 'Request timeout' }) }; }
+    return { code: 200, body: '{"ok":true,"result":{}}' };
+  };
+  env.ok(admin, 'saveConfig', { values: { zalo_bot_bat: 'TRUE' }, secrets: { ZALO_BOT_TOKEN: 'T' } });
+  let p = env.ok(admin, 'zaloPending');
+  assert.equal(p.loi, '');
+  assert.deepEqual(p.cho.map((c) => c.ten).sort(), ['Người A', 'Người B']);
+  assert.equal(polls, 3);
+  p = env.ok(admin, 'zaloPending'); // không có tin mới: vẫn không lỗi, giữ danh sách chờ
+  assert.equal(p.loi, '');
+  assert.equal(p.cho.length, 2);
+});
+
 test('bảng cũ thiếu cột mới (zalo_id): tự thêm cột khi dùng, không cần chạy lại setup', () => {
   const { env, admin } = withFleet();
   const sh = env.sheet('NguoiDung');
