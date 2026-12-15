@@ -1,7 +1,7 @@
 {
   "name": "ho-so-tau-bien-ngoc",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.3.0",
   "description": "Hệ thống quản lý hồ sơ tàu Biển Ngọc: giao diện trên GitHub Pages, dữ liệu trên Google Apps Script (Sheet + Drive)",
   "scripts": {
     "build": "node build.js",

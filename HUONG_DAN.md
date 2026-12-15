@@ -52,6 +52,12 @@ Khi thêm giấy tờ hoặc bấm "Gia hạn" / "+ Bản mới", chỉ cần ch
 | Người xem | Xem và tải file của các tàu được giao |
 | Khách (không đăng nhập) | Chỉ xem các giấy được đánh dấu công khai, qua link hoặc mã QR của tàu |
 
+## Kiểm tra đang chạy bản nào
+
+Bấm vào **chữ cái tròn** (avatar) góc trên bên phải: dòng **Phiên bản** cho biết số phiên bản của giao diện (GitHub Pages) và của máy chủ (Apps Script). Hai số phải **giống nhau**. Nếu khác, hoặc máy chủ hiện "cũ (chưa có số)", nghĩa là Apps Script chưa chạy bản mới: dán `Code.gs` mới, rồi **Triển khai → Quản lý các bản triển khai → bút chì → Phiên bản: Phiên bản mới → Triển khai**. Mục **Quản trị → Cấu hình** cũng ghi cả hai số.
+
+Mỗi lần cập nhật, số phiên bản được tăng (ghi trong `package.json` và `APP.VERSION` ở đầu `Code.gs`, hai chỗ phải giống nhau, nếu không bước kiểm thử sẽ báo lỗi).
+
 ## Khi gặp sự cố
 
 | Tình huống | Cách xử lý |

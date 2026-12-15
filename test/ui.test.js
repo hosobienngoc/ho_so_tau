@@ -322,8 +322,12 @@ test('Zalo Bot: nhập token, liên kết Zalo cho nhân viên, gửi thử', as
   await p.click('#lb');
   await p.waitForSelector('.stats');
   await p.click('.nav button[data-v=admin]');
+  const ver = require('../package.json').version;
+  await p.click('#meBtn');
+  assert.equal(await p.textContent('#verInfo'), 'Phiên bản: giao diện ' + ver + ' · máy chủ ' + ver);
   await p.click('.tabs button[data-t=config]');
   await p.waitForSelector('[data-s=ZALO_BOT_TOKEN]');
+  assert.match(await p.textContent('#adm'), new RegExp('Phiên bản máy chủ \\(Apps Script\\)' + ver.replace(/\./g, '\\.') + ' Khớp'));
   await p.check('[data-k=zalo_bot_bat]');
   await p.fill('[data-s=ZALO_BOT_TOKEN]', '123:abc');
   await p.click('#cfS');
