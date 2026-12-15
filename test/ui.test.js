@@ -341,7 +341,8 @@ test('Zalo Bot: nhập token, liên kết Zalo cho nhân viên, gửi thử', as
   assert.ok(sends.some((s) => s.chat_id === 'Z-TT1' && /Đã liên kết/.test(s.text)));
   await p.click('.tabs button[data-t=remind]');
   await p.click('#rZalo');
-  assert.match(await toastText(p), /Bot "Bot Biển Ngọc" hoạt động/);
+  await p.locator('.toast', { hasText: 'Bot Biển Ngọc' }).waitFor();
+  assert.match(await p.locator('.toast', { hasText: 'Bot Biển Ngọc' }).last().textContent(), /Bot "Bot Biển Ngọc" hoạt động/);
   assert.deepEqual(errs, []);
   await ctx.close();
 });

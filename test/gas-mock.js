@@ -144,7 +144,7 @@ function createEnv(opts = {}) {
   };
 
   // ---------- khác ----------
-  const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in state.props ? state.props[k] : null), setProperty: (k, v) => { state.props[k] = String(v); } }) };
+  const PropertiesService = { getScriptProperties: () => ({ getProperty: (k) => (k in state.props ? state.props[k] : null), setProperty: (k, v) => { state.props[k] = String(v); }, deleteProperty: (k) => { delete state.props[k]; } }) };
   const CacheService = { getScriptCache: () => ({ get: (k) => { const e = state.cache[k]; return e && e.exp > FAKE.now ? e.v : null; }, put: (k, v, s) => { state.cache[k] = { v, exp: FAKE.now + (s || 600) * 1000 }; }, remove: (k) => { delete state.cache[k]; } }) };
   const LockService = { getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} }) };
   const MailApp = {
