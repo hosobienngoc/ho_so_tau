@@ -362,6 +362,7 @@ input.ocr-fill{background:#fffbe0;box-shadow:0 0 0 2px #f5d34a inset}
 {{QRLIB}}
 </script>
 <script>
+var WEB_VERSION = '{{APP_VERSION}}';
 var BOOT = /*BOOT*/<?!= boot ?>/*END_BOOT*/;
 var LOGO = '{{LOGO_SVG}}';
 var SAIL = '{{SAIL_SVG}}';
@@ -449,6 +450,12 @@ function loadToken() { var a = storage(), b = sstorage(); return (a && a.getItem
 function clearToken() { S.token = null; S.user = null; var a = storage(), b = sstorage(); if (a) a.removeItem('hst'); if (b) b.removeItem('hst'); }
 
 /* ---------------- khung ứng dụng ---------------- */
+function verText(u) {
+  var srv = u && u.phien_ban;
+  return 'Phiên bản: giao diện ' + esc(WEB_VERSION) + ' · máy chủ ' + esc(srv || 'cũ (chưa có số)') +
+    (srv === WEB_VERSION ? '' : '<br><b style="color:#b3261e">Hai bản khác nhau: cần cập nhật Apps Script</b>');
+}
+
 function shell() {
   var u = S.user;
   var isAdmin = u.vai_tro === 'admin';
@@ -462,6 +469,7 @@ function shell() {
     '<div class="who menu"><span class="name"><b>' + esc(u.ho_ten) + '</b><br><span class="muted small">' + esc(u.vai_tro_ten) + '</span></span>' +
     '<button class="avatar" id="meBtn" title="Tài khoản">' + esc((u.ho_ten || u.username).trim().charAt(0).toUpperCase()) + '</button>' +
     '<div class="menu-pop hidden" id="mePop"><div class="small muted" style="padding:6px 12px">' + esc(u.username) + '</div>' +
+    '<div class="small muted" id="verInfo" style="padding:0 12px 6px">' + verText(u) + '</div>' +
     '<button data-act="pw">Đổi mật khẩu</button><button data-act="logout">Đăng xuất</button></div></div>' +
     '</div></header><main id="main"></main>';
   $$('.nav button').forEach(function (b) { b.onclick = function () { go(b.dataset.v); }; });
@@ -1480,7 +1488,7 @@ function admConfig(box) {
       '<dt>API Apps Script</dt><dd>' + (c.appUrl ? '<a target="_blank" rel="noopener" href="' + esc(c.appUrl) + '">' + esc(c.appUrl) + '</a>' : '—') + '</dd>' +
       '<dt>Cơ sở dữ liệu</dt><dd><a target="_blank" rel="noopener" href="' + esc(c.dbUrl) + '">Mở Google Sheets</a></dd>' +
       '<dt>Thư mục hồ sơ</dt><dd><a target="_blank" rel="noopener" href="' + esc(c.rootUrl) + '">Mở Google Drive</a></dd>' +
-      '<dt>Email còn gửi được hôm nay</dt><dd>' + (c.mailQuota === null ? '—' : c.mailQuota) + '</dd><dt>Phiên bản</dt><dd>' + esc(c.version) + '</dd></dl></div>' +
+      '<dt>Email còn gửi được hôm nay</dt><dd>' + (c.mailQuota === null ? '—' : c.mailQuota) + '</dd><dt>Phiên bản giao diện</dt><dd>' + esc(WEB_VERSION) + '</dd><dt>Phiên bản máy chủ (Apps Script)</dt><dd>' + esc(c.version) + (c.version === WEB_VERSION ? ' ' + chip('ok', 'Khớp') : ' ' + chip('expired', 'Khác giao diện: cần cập nhật Apps Script')) + '</dd></dl></div>' +
       '<div class="card card-b" style="margin-bottom:14px" id="ikCard"><h2>Biểu tượng logo trên màn hình chính điện thoại</h2>' +
       '<p class="muted" style="margin:8px 0 0">Mở <b>' + esc(c.frontUrl || 'link GitHub Pages') + '</b> trên điện thoại. ' +
       'iPhone (Safari): <b>Chia sẻ → Thêm vào MH chính</b>. Android (Chrome): <b>⋮ → Thêm vào màn hình chính</b>. Biểu tượng cánh buồm Biển Ngọc sẽ hiện ngay.</p></div>' +

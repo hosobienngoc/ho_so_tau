@@ -10,7 +10,7 @@
 var APP = {
   NAME: 'Hồ sơ tàu Biển Ngọc',
   TZ: 'Asia/Ho_Chi_Minh',
-  VERSION: '2.0.0',
+  VERSION: '2.3.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
   DB_NAME: 'HoSoTau_DB',
   ROOT_FOLDER: 'HoSoTau - Bien Ngoc',
   BACKUP_FOLDER: 'SaoLuu',
@@ -546,7 +546,7 @@ function hGetAsset_(_, p) {
  * ============================================================ */
 
 function publicUser_(u) {
-  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '' };
+  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, phien_ban: APP.VERSION, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '' };
 }
 
 function hLogin_(_, p) {

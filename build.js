@@ -23,6 +23,12 @@ const mod = (p) => require.resolve(p, { paths: [ROOT] });
   const qr = (await minify(qrSrc, { compress: true, mangle: true, format: { comments: false } })).code;
   if (/<\?|\?>|<\/script/i.test(qr)) throw new Error('QR lib contains template/script markers');
   let html = fs.readFileSync(path.join(ROOT, 'src', 'Index.html'), 'utf8');
+  // Số phiên bản: một nguồn là package.json, phải trùng APP.VERSION trong Code.gs
+  const version = require(path.join(ROOT, 'package.json')).version;
+  const gsVersion = (fs.readFileSync(path.join(ROOT, 'apps-script', 'Code.gs'), 'utf8').match(/VERSION:\s*'([^']+)'/) || [])[1];
+  if (gsVersion !== version) throw new Error('Phiên bản lệch: package.json ' + version + ' nhưng Code.gs APP.VERSION ' + gsVersion);
+  if (!html.includes('{{APP_VERSION}}')) throw new Error('Index.html thiếu {{APP_VERSION}}');
+  html = html.split('{{APP_VERSION}}').join(version);
   html = html.replace('{{QRLIB}}', () => qr).replace('{{LOGO_SVG}}', () => logo).replace('{{SAIL_SVG}}', () => sail);
   if (/src="data:|\{\{(LOGO|SAIL|QRLIB)/.test(html)) throw new Error('Leftover data: image or placeholder in Index.html');
 
