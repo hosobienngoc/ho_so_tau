@@ -162,6 +162,27 @@ test('hồ sơ: kiểm tra dữ liệu, lưu file lên Drive, xem file', () => {
   assert.match(env.api(admin, 'saveDoc', { id: d.id, ngay_het_han: '2027-06-10', removeFileIds: e.files.map((x) => x.id) }).error, /ít nhất một file/);
 });
 
+test('gia hạn gửi lại (mạng chập chờn, trang cũ) không báo lỗi và không tạo bản trùng', () => {
+  const { env, admin } = withFleet();
+  const up = [{ name: 'a.png', mime: 'image/png', data: PNG }];
+  const old = env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'BAO_HIEM', so_hieu: 'BH-25', ngay_cap: '2025-12-20', ngay_het_han: addDays(5), uploads: up });
+  const p = { ma_tau: 'A', ma_loai: 'BAO_HIEM', thay_the_id: old.id, so_hieu: 'BH-26', ngay_cap: '2026-12-10', ngay_het_han: '2027-12-20', uploads: up };
+  const first = env.ok(admin, 'saveDoc', p);
+  const again = env.ok(admin, 'saveDoc', p);
+  assert.equal(again.id, first.id);
+  let g = env.ok(admin, 'getShip', { ma_tau: 'A' }).groups.find((x) => x.ma_loai === 'BAO_HIEM');
+  assert.deepEqual(g.current.map((x) => x.id), [first.id]);
+  assert.deepEqual(g.history.map((x) => x.id), [old.id]);
+  // Trang cũ, nội dung khác: vẫn lưu được, bản cấp mới nhất là hiện hành
+  const older = env.ok(admin, 'saveDoc', { ...p, so_hieu: 'BH-26b', ngay_cap: '2026-11-01', ngay_het_han: '2027-11-01' });
+  g = env.ok(admin, 'getShip', { ma_tau: 'A' }).groups.find((x) => x.ma_loai === 'BAO_HIEM');
+  assert.deepEqual(g.current.map((x) => x.id), [first.id]);
+  assert.ok(g.history.some((x) => x.id === older.id));
+  // Hồ sơ đã xóa thì vẫn báo không hợp lệ
+  env.ok(admin, 'deleteDoc', { id: old.id });
+  assert.match(env.api(admin, 'saveDoc', p).error, /không hợp lệ/);
+});
+
 test('gia hạn: bản cũ thành lịch sử, file cũ vào _LuuTru; xóa mềm', () => {
   const { env, admin } = withFleet();
   const old = env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'BAO_HIEM', so_hieu: 'BH-25', ngay_cap: '2025-12-20', ngay_het_han: addDays(5), uploads: [{ name: 'a.png', mime: 'image/png', data: PNG }] });
@@ -172,7 +193,6 @@ test('gia hạn: bản cũ thành lịch sử, file cũ vào _LuuTru; xóa mềm
   assert.deepEqual(g.history.map((x) => x.id), [old.id]);
   assert.equal(g.status, 'ok');
   assert.equal(env.folders[env.files[old.files[0].id].parent].name, '_LuuTru');
-  assert.match(env.api(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'BAO_HIEM', thay_the_id: old.id, ngay_het_han: '2028-01-01', uploads: [{ name: 'b.png', mime: 'image/png', data: PNG }] }).error, /không hợp lệ/);
   env.ok(admin, 'deleteDoc', { id: renew.id });
   const g2 = env.ok(admin, 'getShip', { ma_tau: 'A' }).groups.find((x) => x.ma_loai === 'BAO_HIEM');
   // xóa bản mới nhất -> bản trước đó trở lại hiện hành; xóa tiếp thì mới thành thiếu giấy
