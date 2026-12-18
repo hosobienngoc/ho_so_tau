@@ -10,7 +10,7 @@
 var APP = {
   NAME: 'Hồ sơ tàu Biển Ngọc',
   TZ: 'Asia/Ho_Chi_Minh',
-  VERSION: '2.3.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
+  VERSION: '2.3.1', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
   DB_NAME: 'HoSoTau_DB',
   ROOT_FOLDER: 'HoSoTau - Bien Ngoc',
   BACKUP_FOLDER: 'SaoLuu',
@@ -873,8 +873,21 @@ function hSaveDoc_(u, p) {
     var replaced = null;
     if (p.thay_the_id) {
       replaced = docsT.by('id', String(p.thay_the_id));
-      if (!replaced || replaced.ma_tau !== maTau || replaced.hieu_luc !== CURRENT) fail_('Hồ sơ cần thay thế không hợp lệ.');
+      if (!replaced || replaced.ma_tau !== maTau || replaced.hieu_luc === DELETED) fail_('Hồ sơ cần thay thế không hợp lệ.');
       if (replaced.ma_loai !== maLoai) fail_('Bản thay thế phải cùng loại giấy.');
+      if (replaced.hieu_luc !== CURRENT) {
+        // Bản cần thay đã được thay rồi: thường do lần bấm Lưu trước đã lưu xong nhưng điện thoại
+        // không nhận được trả lời (mạng 4G chập chờn khi tải file lớn), hoặc trang đang mở đã cũ.
+        var head = docsT.by('id', replaced.thay_the_boi);
+        for (var hop = 0; head && head.hieu_luc === REPLACED && head.thay_the_boi && hop < 50; hop++) head = docsT.by('id', head.thay_the_boi);
+        if (head && head.hieu_luc === CURRENT && head.ma_tau === maTau && head.ma_loai === maLoai &&
+            head.tao_boi === u.username && head.so_hieu === so && head.ngay_cap === cap && head.ngay_het_han === het) {
+          // Cùng người, cùng nội dung: đây là lần gửi lại của bản đã lưu, trả về bản đó, không tạo bản trùng.
+          return docOut_(head, types, today_(), int_(config_().nguong_sap_het_han, 30), u);
+        }
+        // Khác nội dung: lưu như bản mới của loại giấy này, bản nào cấp mới nhất sẽ là bản hiện hành.
+        replaced = null;
+      }
     }
     if (!uploads.length && !p.allowNoFile) fail_('Hãy đính kèm ít nhất một ảnh hoặc file PDF.');
     doc = { id: shortId_('HS'), ma_tau: maTau, ma_loai: maLoai, so_hieu: so, co_quan_cap: cq, ngay_cap: cap, ngay_het_han: het, files: '[]', cong_khai: p.cong_khai ? 'TRUE' : 'FALSE', hieu_luc: CURRENT, thay_the_boi: '', ghi_chu: note, tao_boi: u.username, tao_luc: now, sua_boi: u.username, sua_luc: now };

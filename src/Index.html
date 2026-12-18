@@ -1119,7 +1119,12 @@ function docForm(o, done) {
         removeFileIds: existing.filter(function (f) { return f.removed; }).map(function (f) { return f.id; })
       };
       call('saveDoc', payload).then(function () { delete el.dataset.busy; m.close(); toast(renew ? 'Đã lưu bản gia hạn.' : 'Đã lưu hồ sơ.'); done(); })
-        .catch(function (e) { delete el.dataset.busy; $('#dCancel', el).disabled = false; b.disabled = false; b.textContent = 'Lưu'; $('#dfErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; el.scrollTop = 0; });
+        .catch(function (e) {
+          delete el.dataset.busy; $('#dCancel', el).disabled = false; b.disabled = false; b.textContent = renew ? 'Lưu bản gia hạn' : 'Lưu';
+          var msg = errMsg(e);
+          if (/^Không kết nối được máy chủ/.test(msg)) msg += renew ? ' Hồ sơ có thể đã được lưu; bấm Lưu lại sẽ không tạo bản trùng.' : ' Hồ sơ có thể đã được lưu: hãy đóng và kiểm tra danh sách trước khi lưu lại.';
+          $('#dfErr', el).innerHTML = '<div class="err">' + esc(msg) + '</div>'; el.scrollTop = 0;
+        });
     };
   });
 }
