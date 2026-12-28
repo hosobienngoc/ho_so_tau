@@ -10,7 +10,7 @@
 var APP = {
   NAME: 'Hồ sơ tàu Biển Ngọc',
   TZ: 'Asia/Ho_Chi_Minh',
-  VERSION: '2.3.1', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
+  VERSION: '2.4.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
   DB_NAME: 'HoSoTau_DB',
   ROOT_FOLDER: 'HoSoTau - Bien Ngoc',
   BACKUP_FOLDER: 'SaoLuu',
@@ -25,12 +25,18 @@ var SCHEMA = {
   Tau: ['ma_tau', 'ten_tau', 'so_dang_ky', 'loai_tau', 'trang_thai', 'nguoi_phu_trach', 'cong_khai', 'public_token', 'folder_id', 'ghi_chu', 'tao_luc', 'sua_luc'],
   LoaiGiayTo: ['ma_loai', 'ten_loai', 'co_thoi_han', 'thoi_han_thang', 'bat_buoc', 'moc_nhac', 'thu_tu', 'trang_thai'],
   HoSo: ['id', 'ma_tau', 'ma_loai', 'so_hieu', 'co_quan_cap', 'ngay_cap', 'ngay_het_han', 'files', 'cong_khai', 'hieu_luc', 'thay_the_boi', 'ghi_chu', 'tao_boi', 'tao_luc', 'sua_boi', 'sua_luc'],
-  NguoiDung: ['username', 'ho_ten', 'email', 'sdt', 'vai_tro', 'tau', 'trang_thai', 'pw_hash', 'pw_salt', 'doi_mk', 'sai_lien_tiep', 'khoa_den', 'dang_nhap_cuoi', 'tao_luc', 'zalo_id', 'zalo_ten'],
+  NguoiDung: ['username', 'ho_ten', 'email', 'sdt', 'vai_tro', 'tau', 'trang_thai', 'pw_hash', 'pw_salt', 'doi_mk', 'sai_lien_tiep', 'khoa_den', 'dang_nhap_cuoi', 'tao_luc', 'zalo_id', 'zalo_ten', 'hop_dong'],
   Phien: ['token_hash', 'username', 'het_han', 'tao_luc'],
   NhatKyNhac: ['key', 'ngay', 'ho_so_id', 'ma_tau', 'moc', 'kenh', 'nguoi_nhan'],
   NhatKy: ['thoi_gian', 'username', 'hanh_dong', 'doi_tuong', 'chi_tiet'],
-  CauHinh: ['khoa', 'gia_tri', 'mo_ta']
+  CauHinh: ['khoa', 'gia_tri', 'mo_ta'],
+  LoaiHopDong: ['ma_loai', 'ten_loai', 'truong', 'moc_nhac', 'thu_tu', 'trang_thai'],
+  HopDong: ['id', 'ma_loai', 'so_hop_dong', 'ten', 'doi_tac', 'mst', 'lien_he', 'gia_tri', 'ngay_ky', 'ngay_hieu_luc', 'ngay_het_han', 'nguoi_phu_trach', 'truong', 'tu_doc', 'files', 'hieu_luc', 'thay_the_boi', 'ghi_chu', 'ma_gui', 'tao_boi', 'tao_luc', 'sua_boi', 'sua_luc'],
+  HopDongChu: ['hop_dong_id', 'file_id', 'phan', 'noi_dung']
 };
+
+/* Bảng thêm từ bản 2.4.0: tự tạo khi dùng lần đầu, hệ thống đang chạy không cần chạy lại setup(). */
+var AUTO_TABLES = ['LoaiHopDong', 'HopDong', 'HopDongChu'];
 
 var DEFAULT_CONFIG = [
   ['ten_he_thong', 'Hồ sơ tàu Biển Ngọc', 'Tên hiển thị trên giao diện và email'],
@@ -43,6 +49,7 @@ var DEFAULT_CONFIG = [
   ['email_nhan_them', '', 'Email nhận thêm bản tổng hợp, cách nhau bằng dấu phẩy'],
   ['phien_ngay_ghi_nho', '7', 'Số ngày giữ đăng nhập khi chọn "Ghi nhớ"'],
   ['phien_gio', '8', 'Số giờ giữ đăng nhập khi không chọn "Ghi nhớ"'],
+  ['ten_cong_ty', 'Biển Ngọc', 'Tên công ty mình (để nhận ra bên nào là đối tác khi tự đọc hợp đồng), cách nhau bằng dấu phẩy'],
   ['zalo_bot_bat', 'FALSE', 'TRUE để gửi nhắc qua Zalo Bot (miễn phí; mỗi người nhắn cho bot một lần để liên kết)'],
   ['zalo_bat', 'FALSE', 'TRUE để gửi nhắc qua Zalo ZNS (trả phí; cần OA doanh nghiệp đã xác thực và mẫu tin đã duyệt)'],
   ['zalo_template_id', '', 'Mã mẫu tin ZNS đã được Zalo duyệt'],
@@ -54,6 +61,11 @@ var DEFAULT_TYPES = [
   ['DANG_KIEM', 'Đăng kiểm', 'TRUE', '12', 'TRUE', '', '2', 'Hoạt động'],
   ['VSATTP', 'Vệ sinh an toàn thực phẩm', 'TRUE', '36', 'TRUE', '', '3', 'Hoạt động'],
   ['BAO_HIEM', 'Bảo hiểm', 'TRUE', '12', 'TRUE', '', '4', 'Hoạt động']
+];
+
+// Loại hợp đồng ban đầu; tên loại và các mục cần đọc do quản trị viên tự sửa trong Quản trị → Loại hợp đồng
+var DEFAULT_CONTRACT_TYPES = [
+  ['DICH_VU', 'Hợp đồng dịch vụ'], ['MUA_BAN', 'Hợp đồng mua bán'], ['THUE', 'Hợp đồng thuê, cho thuê'], ['DAI_LY', 'Hợp đồng đại lý, hợp tác'], ['KHAC', 'Hợp đồng khác']
 ];
 
 var ROLES = { admin: 'Quản trị', editor: 'Biên tập', viewer: 'Người xem' };
@@ -157,7 +169,7 @@ function db_() {
 
 function Table_(name) {
   this.name = name;
-  this.sh = db_().getSheetByName(name);
+  this.sh = db_().getSheetByName(name) || (AUTO_TABLES.indexOf(name) >= 0 ? createTable_(name) : null);
   if (!this.sh) fail_('Thiếu bảng ' + name + '. Hãy chạy lại setup().', 'NOT_SETUP');
   var values = this.sh.getDataRange().getValues();
   this.header = (values[0] || []).map(str_);
@@ -216,6 +228,21 @@ Table_.prototype.removeWhere = function (fn) {
   delete CTX.tables[this.name];
   return rowsToDelete.length;
 };
+
+function createTable_(name) {
+  var ss = db_(), sh;
+  try { sh = ss.insertSheet(name); } catch (e) { return ss.getSheetByName(name); } // người khác vừa tạo xong
+  var cols = SCHEMA[name], rows = [cols];
+  if (name === 'LoaiHopDong') rows = rows.concat(contractTypeSeed_());
+  sh.getRange(1, 1, rows.length, cols.length).setNumberFormat('@').setValues(rows);
+  sh.getRange(1, 1, 1, cols.length).setFontWeight('bold').setBackground('#8B1E2E').setFontColor('#ffffff');
+  sh.setFrozenRows(1);
+  return sh;
+}
+
+function contractTypeSeed_() {
+  return DEFAULT_CONTRACT_TYPES.map(function (t, i) { return [t[0], t[1], '[]', '', String(i + 1), ACTIVE]; });
+}
 
 function T_(name) {
   if (!CTX.tables[name]) CTX.tables[name] = new Table_(name);
@@ -286,6 +313,10 @@ function setup() {
     DEFAULT_TYPES.forEach(function (t) {
       var o = {}; SCHEMA.LoaiGiayTo.forEach(function (h, i) { o[h] = t[i]; }); types.insert(o);
     });
+  }
+
+  if (T_('LoaiHopDong').all().length === 0) {
+    contractTypeSeed_().forEach(function (r) { var o = {}; SCHEMA.LoaiHopDong.forEach(function (h, i) { o[h] = r[i]; }); T_('LoaiHopDong').insert(o); });
   }
 
   var users = T_('NguoiDung');
@@ -423,7 +454,7 @@ function resetAdminPassword() {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   var clean = function (v) { return String(v || '').replace(/[^A-Za-z0-9_\-]/g, '').slice(0, 80); };
-  var boot = { mode: p.p ? 'public' : 'app', publicToken: clean(p.p), openShip: clean(p.tau), appUrl: '', name: APP.NAME, ready: true, version: APP.VERSION };
+  var boot = { mode: p.p ? 'public' : 'app', publicToken: clean(p.p), openShip: clean(p.tau), openContract: clean(p.hd), appUrl: '', name: APP.NAME, ready: true, version: APP.VERSION };
   try { boot.appUrl = ScriptApp.getService().getUrl() || ''; } catch (err) { boot.appUrl = ''; }
   try { boot.name = config_().ten_he_thong || APP.NAME; } catch (err) { boot.ready = false; }
   if (boot.ready) boot.frontUrl = frontUrl_();
@@ -503,6 +534,19 @@ var HANDLERS = {
   getFile: { fn: hGetFile_ },
   listTypes: { fn: hListTypes_ },
   readDates: { fn: hReadDates_ },
+  // hợp đồng (quyền kiểm tra trong từng hàm)
+  listContracts: { fn: hListContracts_ },
+  getContract: { fn: hGetContract_ },
+  getContractFile: { fn: hGetContractFile_ },
+  searchContracts: { fn: hSearchContracts_ },
+  readContract: { fn: hReadContract_ },
+  readContractFields: { fn: hReadContractFields_ },
+  saveContract: { write: true, fn: hSaveContract_ },
+  endContract: { write: true, fn: hEndContract_ },
+  rereadContract: { fn: hRereadContract_ },
+  deleteContract: { admin: true, write: true, fn: hDeleteContract_ },
+  listContractTypes: { admin: true, fn: contractTypes_ },
+  saveContractType: { admin: true, write: true, fn: hSaveContractType_ },
   // quản trị
   saveShip: { admin: true, write: true, fn: hSaveShip_ },
   importShips: { admin: true, write: true, fn: hImportShips_ },
@@ -546,7 +590,7 @@ function hGetAsset_(_, p) {
  * ============================================================ */
 
 function publicUser_(u) {
-  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, phien_ban: APP.VERSION, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '' };
+  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, phien_ban: APP.VERSION, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '', hop_dong: contractRight_(u) };
 }
 
 function hLogin_(_, p) {
@@ -744,7 +788,14 @@ function hDashboard_(u) {
   var calendar = T_('HoSo').filter(function (d) { return isLive_(d) && d.ngay_het_han && shipNames[d.ma_tau] !== undefined; })
     .map(function (d) { var st = docStatus_(d, today, threshold); return { d: d.ngay_het_han, ma_tau: d.ma_tau, ma_loai: d.ma_loai, ten_tau: shipNames[d.ma_tau], ten_loai: (types[d.ma_loai] || {}).ten_loai || d.ma_loai, so_hieu: d.so_hieu, status: st.code }; })
     .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
-  return { today: today, threshold: threshold, counts: counts, items: items.slice(0, 200), missing: missing.slice(0, 200), calendar: calendar.slice(0, 3000) };
+  var contracts = null;
+  if (contractRight_(u)) {
+    var cTypes = contractTypesMap_();
+    contracts = T_('HopDong').filter(function (d) { return d.hieu_luc === CURRENT && d.ngay_het_han; })
+      .map(function (d) { var o = contractOut_(d, cTypes, today, threshold); return { id: o.id, d: o.ngay_het_han, ten: contractName_(d), so_hieu: o.so_hop_dong, ten_loai: o.ten_loai, doi_tac: o.doi_tac, status: o.status, status_label: o.status_label, days: o.days }; })
+      .sort(function (a, b) { return a.days - b.days; });
+  }
+  return { today: today, threshold: threshold, counts: counts, contracts: contracts, items: items.slice(0, 200), missing: missing.slice(0, 200), calendar: calendar.slice(0, 3000) };
 }
 
 function hListShips_(u, p) {
@@ -826,18 +877,27 @@ function extOf_(name, mime) {
 
 var ALLOWED_MIME = /^(application\/pdf|image\/(jpeg|png|webp|gif|heic|heif))$/;
 
-function saveUploads_(ship, type, doc, uploads) {
-  var folder = typeFolder_(ship, type);
-  var existing = parseFiles_(doc.files).length;
-  return (uploads || []).map(function (f, i) {
+/** Lưu các file tải lên vào một thư mục Drive. nameOf(i): tên file chưa có đuôi. */
+function storeUploads_(folder, uploads, allowed, allowedMsg, nameOf) {
+  var list = (uploads || []).map(function (f) {
     if (!f || !f.data) fail_('Tệp tải lên bị lỗi.');
     var mime = String(f.mime || 'application/octet-stream');
-    if (!ALLOWED_MIME.test(mime)) fail_('Chỉ nhận ảnh (JPG, PNG, WEBP, HEIC) hoặc PDF: "' + f.name + '".');
+    if (!allowed.test(mime)) fail_(allowedMsg + ': "' + f.name + '".');
     var bytes = Utilities.base64Decode(f.data);
     if (bytes.length > APP.MAX_FILE_BYTES) fail_('Tệp "' + f.name + '" quá lớn (tối đa 15 MB).');
-    var name = safeName_([ship.ma_tau, type.ma_loai, doc.ngay_cap || today_(), 'p' + (existing + i + 1)].join('_')) + '.' + extOf_(f.name, mime);
-    var file = folder.createFile(Utilities.newBlob(bytes, mime, name));
-    return { id: file.getId(), name: name, mime: mime, size: bytes.length, goc: safeName_(f.name || '') };
+    return { mime: mime, bytes: bytes, goc: f.name };
+  });
+  return list.map(function (f, i) {
+    var name = safeName_(nameOf(i)) + '.' + extOf_(f.goc, f.mime);
+    var file = folder.createFile(Utilities.newBlob(f.bytes, f.mime, name));
+    return { id: file.getId(), name: name, mime: f.mime, size: f.bytes.length, goc: safeName_(f.goc || '') };
+  });
+}
+
+function saveUploads_(ship, type, doc, uploads) {
+  var existing = parseFiles_(doc.files).length;
+  return storeUploads_(typeFolder_(ship, type), uploads, ALLOWED_MIME, 'Chỉ nhận ảnh (JPG, PNG, WEBP, HEIC) hoặc PDF', function (i) {
+    return [ship.ma_tau, type.ma_loai, doc.ngay_cap || today_(), 'p' + (existing + i + 1)].join('_');
   });
 }
 
@@ -969,6 +1029,7 @@ function hGetFile_(u, p) {
  * ============================================================ */
 
 var OCR_MAX_BYTES = 10 * 1024 * 1024;
+var OCR_MIME = /^(application\/pdf|image\/(jpeg|png|webp|gif)|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/;
 
 /** p.text: chữ có sẵn (PDF có lớp chữ); p.file: {name, mime, data(base64)} ảnh hoặc PDF để Google Drive đọc chữ. */
 function hReadDates_(u, p) {
@@ -1034,14 +1095,8 @@ var MONTHS_EN_ = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 
 var EXPIRY_KW_ = ['ngay het han', 'het han', 'het hieu luc', 'co gia tri den', 'gia tri den', 'co hieu luc den', 'hieu luc den', 'co gia tri su dung den', 'han su dung', 'han dang kiem', 'thoi han den', 'den het ngay', 'valid until', 'valid till', 'valid to', 'valid thru', 'date of expiry', 'expiry date', 'expiration date', 'expiry', 'expires', 'expiration'];
 var ISSUE_KW_ = ['ngay cap', 'cap ngay', 'ngay ky', 'ky ngay', 'ngay kiem dinh', 'ngay kiem tra', 'date of issue', 'issue date', 'issued on', 'date issued', 'issued'];
 
-/** Tìm các ngày trong chữ, đoán ngày cấp, ngày hết hạn và số hiệu. */
-function parseDocDates_(raw, today) {
-  var text = String(raw || '').replace(/\r/g, '');
-  var f = foldVi_(text);
-  // sửa lỗi nhận dạng thường gặp: chữ O/o, l/I giữa các chữ số
-  // (chỉ trong cụm trông giống ngày/số: chữ số, o, l, i, |, / . -)
-  f = f.replace(/[\do]*\d[\do]*(?:[\/\.\-][\do]{1,4})+|\d+[o][\do]*/g, function (t) { return t.replace(/o/g, '0'); })
-       .replace(/(\d)[il|](?=\d)/g, '$11');
+/** Tìm mọi ngày trong chữ đã bỏ dấu, theo thứ tự xuất hiện. */
+function findDates_(f) {
   var dates = [];
   var add = function (d, m, y, idx, len, kind) {
     d = +d; m = +m; y = +y;
@@ -1065,6 +1120,18 @@ function parseDocDates_(raw, today) {
   re = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/g;
   while ((m = re.exec(f))) add(m[2], MONTHS_EN_[m[1]], m[3], m.index, m[0].length, 'en');
   dates.sort(function (a, b) { return a.idx - b.idx; });
+  return dates;
+}
+
+/** Tìm các ngày trong chữ, đoán ngày cấp, ngày hết hạn và số hiệu. */
+function parseDocDates_(raw, today) {
+  var text = String(raw || '').replace(/\r/g, '');
+  var f = foldVi_(text);
+  // sửa lỗi nhận dạng thường gặp: chữ O/o, l/I giữa các chữ số
+  // (chỉ trong cụm trông giống ngày/số: chữ số, o, l, i, |, / . -)
+  f = f.replace(/[\do]*\d[\do]*(?:[\/\.\-][\do]{1,4})+|\d+[o][\do]*/g, function (t) { return t.replace(/o/g, '0'); })
+       .replace(/(\d)[il|](?=\d)/g, '$11');
+  var dates = findDates_(f), m;
 
   var near = function (dt, kws, win) {
     var before = f.slice(Math.max(0, dt.idx - win), dt.idx);
@@ -1221,6 +1288,7 @@ function hSaveUser_(u, p) {
   var tau = Array.isArray(p.tau) ? p.tau.join(',') : str_(p.tau);
   var rec = existing || { username: username, tao_luc: nowIso_(), sai_lien_tiep: '0' };
   rec.ho_ten = str_(p.ho_ten) || username; rec.email = email; rec.sdt = sdt; rec.vai_tro = role; rec.tau = role === 'admin' ? '*' : (tau || '*'); rec.trang_thai = status;
+  if (p.hop_dong !== undefined) rec.hop_dong = CONTRACT_RIGHTS[p.hop_dong] ? p.hop_dong : '';
   if (pw) {
     rec.pw_salt = randomToken_().slice(0, 16); rec.pw_hash = hashPassword_(pw, rec.pw_salt);
     rec.doi_mk = p.mustChange === false ? 'FALSE' : 'TRUE'; rec.sai_lien_tiep = '0'; rec.khoa_den = '';
@@ -1362,6 +1430,498 @@ function hPublicFile_(_, p) {
 }
 
 /* ============================================================
+ * HỢP ĐỒNG CÔNG TY
+ * Mỗi loại hợp đồng có danh sách "mục cần đọc" riêng (quản trị viên tự thêm, kèm từ khóa để dò).
+ * Chữ đọc được từ file lưu ở bảng HopDongChu để tìm nhanh về sau.
+ * ============================================================ */
+
+var ENDED = 'Đã thanh lý';
+var CONTRACT_FOLDER = '_HopDong';
+var CONTRACT_RIGHTS = { xem: 'Chỉ xem', sua: 'Thêm, sửa' };
+var CONTRACT_MIME = /^(application\/pdf|image\/(jpeg|png|webp|gif|heic|heif)|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document)$/;
+var FIELD_KINDS = { chu: 'Chữ', ngay: 'Ngày', tien: 'Số tiền' };
+var CELL_TEXT = 45000;   // một ô Google Sheets chứa tối đa 50.000 ký tự
+var MAX_TEXT = 180000;   // chữ lưu tối đa cho mỗi file
+
+/** Quyền với hợp đồng: 'sua' | 'xem' | ''. Người không phải quản trị viên phải được cấp riêng. */
+function contractRight_(u) { return u.vai_tro === 'admin' ? 'sua' : CONTRACT_RIGHTS[u.hop_dong] ? u.hop_dong : ''; }
+function mustSeeContracts_(u) { if (!contractRight_(u)) fail_('Bạn chưa được cấp quyền xem hợp đồng.', 'FORBIDDEN'); }
+function mustEditContracts_(u) { if (contractRight_(u) !== 'sua') fail_('Bạn không có quyền thêm, sửa hợp đồng.', 'FORBIDDEN'); }
+
+function parseJson_(s, d) { try { var v = JSON.parse(s || ''); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }
+
+function contractTypeOut_(t) {
+  var f = parseJson_(t.truong, []);
+  return { ma_loai: t.ma_loai, ten_loai: t.ten_loai, truong: Array.isArray(f) ? f : [], moc_nhac: t.moc_nhac, thu_tu: int_(t.thu_tu, 99), trang_thai: t.trang_thai || ACTIVE };
+}
+function contractTypes_() { return T_('LoaiHopDong').all().map(contractTypeOut_).sort(function (a, b) { return a.thu_tu - b.thu_tu; }); }
+function contractTypesMap_() { var m = {}; contractTypes_().forEach(function (t) { m[t.ma_loai] = t; }); return m; }
+
+function contractOut_(d, types, today, threshold) {
+  var t = types[d.ma_loai] || { ten_loai: d.ma_loai, truong: [] };
+  var vals = parseJson_(d.truong, {}), auto = String(d.tu_doc || '').split(',');
+  var st = d.hieu_luc === CURRENT ? docStatus_(d, today, threshold) : { code: 'ended', label: d.hieu_luc, days: null };
+  if (d.hieu_luc === CURRENT && !d.ngay_het_han) st.label = 'Không thời hạn';
+  return {
+    id: d.id, ma_loai: d.ma_loai, ten_loai: t.ten_loai, so_hop_dong: d.so_hop_dong, ten: d.ten, doi_tac: d.doi_tac, mst: d.mst, lien_he: d.lien_he, gia_tri: d.gia_tri,
+    ngay_ky: d.ngay_ky, ngay_hieu_luc: d.ngay_hieu_luc, ngay_het_han: d.ngay_het_han, nguoi_phu_trach: d.nguoi_phu_trach, ghi_chu: d.ghi_chu,
+    files: parseFiles_(d.files), hieu_luc: d.hieu_luc, thay_the_boi: d.thay_the_boi,
+    truong: t.truong.map(function (f) { return { key: f.key, ten: f.ten, kieu: f.kieu, gia_tri: str_(vals[f.key]), tu_doc: auto.indexOf(f.key) >= 0 }; }),
+    tao_boi: d.tao_boi, tao_luc: d.tao_luc, sua_boi: d.sua_boi, sua_luc: d.sua_luc,
+    status: st.code, status_label: st.label, days: st.days
+  };
+}
+
+function contractById_(id) {
+  var d = T_('HopDong').by('id', String(id || ''));
+  if (!d || d.hieu_luc === DELETED) fail_('Không tìm thấy hợp đồng.', 'NOT_FOUND');
+  return d;
+}
+function contractThreshold_() { return int_(config_().nguong_sap_het_han, 30); }
+function contractName_(d) { return d.ten || (d.so_hop_dong ? 'Hợp đồng ' + d.so_hop_dong : 'Hợp đồng'); }
+
+function hListContracts_(u) {
+  mustSeeContracts_(u);
+  var types = contractTypesMap_(), today = today_(), th = contractThreshold_();
+  return {
+    today: today, threshold: th, can_edit: contractRight_(u) === 'sua', types: contractTypes_(),
+    people: T_('NguoiDung').filter(function (x) { return x.trang_thai === ACTIVE && contractRight_(x); }).map(function (x) { return { username: x.username, ho_ten: x.ho_ten }; }),
+    items: T_('HopDong').filter(function (d) { return d.hieu_luc !== DELETED && d.hieu_luc !== REPLACED; }).map(function (d) { return contractOut_(d, types, today, th); })
+  };
+}
+
+/** Các bản trước của một hợp đồng (đã được bản này thay khi gia hạn), mới nhất trước. */
+function contractHistory_(d) {
+  var out = [], ids = [d.id];
+  for (var i = 0; i < ids.length && i < 100; i++) {
+    T_('HopDong').filter(function (x) { return x.thay_the_boi === ids[i] && x.hieu_luc === REPLACED && ids.indexOf(x.id) < 0; })
+      .forEach(function (x) { ids.push(x.id); out.push(x); });
+  }
+  return out;
+}
+
+function hGetContract_(u, p) {
+  mustSeeContracts_(u);
+  var d = contractById_(p.id), types = contractTypesMap_(), today = today_(), th = contractThreshold_();
+  var out = contractOut_(d, types, today, th);
+  var pt = d.nguoi_phu_trach ? T_('NguoiDung').by('username', d.nguoi_phu_trach) : null;
+  out.phu_trach_ten = pt ? pt.ho_ten : d.nguoi_phu_trach;
+  out.co_chu = T_('HopDongChu').all().some(function (r) { return r.hop_dong_id === d.id; });
+  return { contract: out, history: contractHistory_(d).map(function (x) { return contractOut_(x, types, today, th); }), can_edit: contractRight_(u) === 'sua' };
+}
+
+/* ---------- File và chữ trong file ---------- */
+
+function contractFolder_(type) { return childFolder_(childFolder_(rootFolder_(), CONTRACT_FOLDER), safeName_(type.ma_loai + '_' + type.ten_loai)); }
+
+function archiveContractFiles_(ids) {
+  if (!ids.length) return;
+  var arch = childFolder_(childFolder_(rootFolder_(), CONTRACT_FOLDER), APP.ARCHIVE_FOLDER);
+  ids.forEach(function (id) { try { DriveApp.getFileById(id).moveTo(arch); } catch (e) { console.error('archive fail', id, e); } });
+}
+
+function cleanText_(s) { return String(s || '').normalize('NFC').replace(/\r\n?/g, '\n').replace(/[ \t\u00a0]+/g, ' ').replace(/\n[ \n]*\n/g, '\n').trim(); }
+
+function saveContractText_(contractId, fileId, text) {
+  text = cleanText_(text).slice(0, MAX_TEXT);
+  for (var i = 0; i * CELL_TEXT < text.length; i++) {
+    // bỏ = + - @ ở đầu phần để Google Sheets không hiểu nhầm thành công thức
+    T_('HopDongChu').insert({ hop_dong_id: contractId, file_id: fileId, phan: String(i + 1), noi_dung: text.slice(i * CELL_TEXT, (i + 1) * CELL_TEXT).replace(/^[=+\-@]+/, '') });
+  }
+}
+
+/** Chữ của từng hợp đồng: { id: 'chữ các file, theo thứ tự' }. */
+function contractTexts_(ids) {
+  var by = {};
+  T_('HopDongChu').all().forEach(function (r) { if (!ids || ids.indexOf(r.hop_dong_id) >= 0) (by[r.hop_dong_id] = by[r.hop_dong_id] || []).push(r); });
+  var out = {};
+  Object.keys(by).forEach(function (id) {
+    var last = null;
+    out[id] = by[id].map(function (r) { var sep = last !== null && last !== r.file_id ? '\n' : ''; last = r.file_id; return sep + r.noi_dung; }).join('');
+  });
+  return out;
+}
+
+function hGetContractFile_(u, p) {
+  mustSeeContracts_(u);
+  var fid = String(p.fileId || ''), meta = null;
+  T_('HopDong').all().forEach(function (d) { if (d.hieu_luc !== DELETED) parseFiles_(d.files).forEach(function (f) { if (f.id === fid) meta = f; }); });
+  if (!meta) fail_('Không tìm thấy file.', 'NOT_FOUND');
+  return fileOut_(fid, meta);
+}
+
+/* ---------- Lưu, thanh lý, xóa ---------- */
+
+function fieldValue_(f, v) {
+  v = str_(v).slice(0, 2000);
+  if (!v) return '';
+  if (f.kieu === 'ngay' && !isYmd_(v)) fail_('"' + f.ten + '" phải là ngày hợp lệ.');
+  if (f.kieu === 'tien') { v = moneyDigits_(v); if (!v) fail_('"' + f.ten + '" phải là số tiền.'); }
+  return v;
+}
+
+/** "1.250.000 đồng" -> "1250000"; giữ phần lẻ nếu có dạng 1.250,5 */
+function moneyDigits_(s) {
+  var m = /\d[\d.,\s]*/.exec(String(s || ''));
+  if (!m) return '';
+  var n = m[0].replace(/\s/g, '').replace(/[.,]+$/, '');
+  var dec = /^(.*)[.,](\d{1,2})$/.exec(n);
+  if (dec) return dec[1].replace(/[.,]/g, '') + '.' + dec[2];
+  return n.replace(/[.,]/g, '');
+}
+
+function hSaveContract_(u, p) {
+  mustEditContracts_(u);
+  var tbl = T_('HopDong'), types = contractTypesMap_(), today = today_(), th = contractThreshold_(), now = nowIso_();
+  var isNew = !p.id;
+  var guiId = str_(p.ma_gui).slice(0, 60);
+  if (isNew && guiId) {
+    // Gửi lại do mạng chập chờn: lần trước đã lưu xong thì trả về bản đó, không tạo bản trùng
+    var dup = tbl.find(function (x) { return x.ma_gui === guiId && x.hieu_luc !== DELETED; });
+    if (dup) return contractOut_(dup, types, today, th);
+  }
+  var d = isNew ? null : contractById_(p.id);
+  if (d && d.hieu_luc === REPLACED) fail_('Bản này đã được thay bằng bản gia hạn, không sửa được.');
+  var type = types[String(p.ma_loai || '')];
+  if (!type) fail_('Chọn loại hợp đồng.');
+  if (type.trang_thai === STOPPED && (isNew || d.ma_loai !== type.ma_loai)) fail_('Loại hợp đồng này đã ngừng sử dụng.');
+
+  var v = {};
+  ['so_hop_dong', 'ten', 'doi_tac', 'mst', 'lien_he', 'ngay_ky', 'ngay_hieu_luc', 'ngay_het_han', 'nguoi_phu_trach', 'ghi_chu'].forEach(function (k) { v[k] = str_(p[k]).slice(0, 2000); });
+  if (!v.doi_tac) fail_('Nhập tên đối tác.');
+  if (!v.ten && !v.so_hop_dong) fail_('Nhập tên hoặc số hợp đồng.');
+  [['ngay_ky', 'Ngày ký'], ['ngay_hieu_luc', 'Ngày hiệu lực'], ['ngay_het_han', 'Ngày hết hạn']].forEach(function (k) { if (v[k[0]] && !isYmd_(v[k[0]])) fail_(k[1] + ' không hợp lệ.'); });
+  if (!v.ngay_het_han && !p.khong_thoi_han) fail_('Nhập ngày hết hạn, hoặc chọn "Không thời hạn".');
+  if (p.khong_thoi_han) v.ngay_het_han = '';
+  var start = v.ngay_hieu_luc || v.ngay_ky;
+  if (start && v.ngay_het_han && v.ngay_het_han < start) fail_('Ngày hết hạn phải sau ngày hiệu lực.');
+  v.gia_tri = str_(p.gia_tri) ? moneyDigits_(p.gia_tri) : '';
+  if (str_(p.gia_tri) && !v.gia_tri) fail_('Giá trị hợp đồng phải là số.');
+  if (v.nguoi_phu_trach) {
+    var pt = T_('NguoiDung').by('username', v.nguoi_phu_trach);
+    if (!pt || !contractRight_(pt)) fail_('Người phụ trách phải là tài khoản được xem hợp đồng.');
+  }
+  // Giữ giá trị của mục không còn trong danh sách của loại này, phòng khi quản trị viên bỏ nhầm
+  var vals = d ? parseJson_(d.truong, {}) : {}, given = p.truong || {};
+  type.truong.forEach(function (f) { vals[f.key] = fieldValue_(f, given[f.key]); });
+
+  var replaced = null;
+  if (isNew && p.thay_the_id) {
+    replaced = contractById_(p.thay_the_id);
+    if (replaced.hieu_luc === REPLACED) fail_('Hợp đồng này đã được gia hạn trước đó. Hãy tải lại danh sách.');
+  }
+  var uploads = p.uploads || [], removeIds = (p.removeFileIds || []).map(String);
+  var old = d ? parseFiles_(d.files) : [];
+  var keep = old.filter(function (f) { return removeIds.indexOf(f.id) < 0; });
+  var removed = old.filter(function (f) { return removeIds.indexOf(f.id) >= 0; });
+  if (!keep.length && !uploads.length) fail_('Hãy đính kèm ít nhất một file hợp đồng.');
+
+  var base = [v.so_hop_dong || v.ten, v.doi_tac, v.ngay_ky || today].join('_').slice(0, 65);
+  var saved = storeUploads_(contractFolder_(type), uploads, CONTRACT_MIME, 'Chỉ nhận PDF, Word hoặc ảnh', function (i) { return base + '_p' + (keep.length + i + 1); });
+
+  if (isNew) d = { id: shortId_('HD'), hieu_luc: CURRENT, thay_the_boi: '', tao_boi: u.username, tao_luc: now, ma_gui: guiId };
+  Object.keys(v).forEach(function (k) { d[k] = v[k]; });
+  d.ma_loai = type.ma_loai; d.truong = JSON.stringify(vals); d.tu_doc = '';
+  d.files = JSON.stringify(keep.concat(saved)); d.sua_boi = u.username; d.sua_luc = now;
+  if (isNew) d = tbl.insert(d); else tbl.update(d);
+  uploads.forEach(function (f, i) { if (f.text) saveContractText_(d.id, saved[i].id, f.text); });
+  if (removed.length) {
+    T_('HopDongChu').removeWhere(function (r) { return r.hop_dong_id === d.id && removeIds.indexOf(r.file_id) >= 0; });
+    archiveContractFiles_(removed.map(function (f) { return f.id; }));
+  }
+  if (replaced) { replaced.hieu_luc = REPLACED; replaced.thay_the_boi = d.id; replaced.sua_boi = u.username; replaced.sua_luc = now; tbl.update(replaced); }
+  logAction_(u, replaced ? 'gia_han_hop_dong' : isNew ? 'them_hop_dong' : 'sua_hop_dong', d.id, contractName_(d) + ' · ' + d.doi_tac + (replaced ? ' (thay ' + replaced.id + ')' : ''));
+  return contractOut_(d, types, today, th);
+}
+
+/** Thanh lý (ngừng nhắc hạn) hoặc mở lại. */
+function hEndContract_(u, p) {
+  mustEditContracts_(u);
+  var d = contractById_(p.id);
+  if (d.hieu_luc === REPLACED) fail_('Bản này đã được thay bằng bản gia hạn.');
+  d.hieu_luc = p.mo_lai ? CURRENT : ENDED; d.sua_boi = u.username; d.sua_luc = nowIso_();
+  T_('HopDong').update(d);
+  logAction_(u, p.mo_lai ? 'mo_lai_hop_dong' : 'thanh_ly_hop_dong', d.id, contractName_(d) + ' · ' + d.doi_tac);
+  return true;
+}
+
+function hDeleteContract_(u, p) {
+  var tbl = T_('HopDong'), d = contractById_(p.id), now = nowIso_();
+  if (d.hieu_luc === REPLACED) fail_('Hãy xóa bản gia hạn mới nhất trước.');
+  d.hieu_luc = DELETED; d.sua_boi = u.username; d.sua_luc = now;
+  tbl.update(d);
+  archiveContractFiles_(parseFiles_(d.files).map(function (f) { return f.id; }));
+  // Xóa nhầm bản gia hạn: bản trước đó trở lại hiện hành
+  tbl.filter(function (x) { return x.thay_the_boi === d.id && x.hieu_luc === REPLACED; }).forEach(function (x) {
+    x.hieu_luc = CURRENT; x.thay_the_boi = ''; x.sua_boi = u.username; x.sua_luc = now; tbl.update(x);
+  });
+  logAction_(u, 'xoa_hop_dong', d.id, contractName_(d) + ' · ' + d.doi_tac);
+  return true;
+}
+
+/* ---------- Loại hợp đồng và mục cần đọc ---------- */
+
+function hSaveContractType_(u, p) {
+  var tbl = T_('LoaiHopDong');
+  var ten = str_(p.ten_loai);
+  if (!ten) fail_('Nhập tên loại hợp đồng.');
+  var rec = p.ma_loai ? tbl.by('ma_loai', String(p.ma_loai)) : null;
+  if (p.ma_loai && !rec) fail_('Không tìm thấy loại hợp đồng.', 'NOT_FOUND');
+  var isNew = !rec;
+  if (isNew) {
+    var base = slug_(ten), ma = base, n = 2;
+    if (!base) fail_('Tên loại hợp đồng không hợp lệ.');
+    while (tbl.by('ma_loai', ma)) ma = base + '_' + (n++);
+    rec = { ma_loai: ma };
+  }
+  var used = {}, names = {}, given = (p.truong || []).filter(function (f) { return f && (str_(f.ten) || str_(f.tu_khoa)); });
+  if (given.length > 40) fail_('Mỗi loại hợp đồng tối đa 40 mục cần đọc.');
+  given.forEach(function (f) { if (f.key) used[String(f.key)] = true; });
+  rec.truong = JSON.stringify(given.map(function (f) {
+    var name = str_(f.ten).slice(0, 80);
+    if (!name) fail_('Có mục cần đọc chưa đặt tên.');
+    if (names[name.toLowerCase()]) fail_('Mục "' + name + '" bị lặp.');
+    names[name.toLowerCase()] = true;
+    var key = str_(f.key);
+    if (!key) { var b = slug_(name).toLowerCase() || 'muc', k = 2; key = b; while (used[key]) key = b + '_' + (k++); used[key] = true; }
+    var kw = (Array.isArray(f.tu_khoa) ? f.tu_khoa : String(f.tu_khoa || '').split(/[,;\n]+/)).map(str_).filter(String).slice(0, 15);
+    return { key: key, ten: name, kieu: FIELD_KINDS[f.kieu] ? f.kieu : 'chu', tu_khoa: kw };
+  }));
+  rec.ten_loai = ten;
+  rec.moc_nhac = String(p.moc_nhac || '').split(/[,;\s]+/).map(function (x) { return parseInt(x, 10); }).filter(function (x) { return x > 0 && x < 1000; }).join(',');
+  rec.thu_tu = String(int_(p.thu_tu, tbl.all().length + 1));
+  rec.trang_thai = p.trang_thai === STOPPED ? STOPPED : ACTIVE;
+  if (isNew) tbl.insert(rec); else tbl.update(rec);
+  logAction_(u, isNew ? 'them_loai_hop_dong' : 'sua_loai_hop_dong', rec.ma_loai, ten);
+  // Vừa thêm mục mới: đọc lại chữ đã lưu của các hợp đồng cũ để điền các ô còn trống
+  var filled = isNew ? 0 : rescanContracts_(rec.ma_loai, u);
+  return { types: contractTypes_(), filled: filled };
+}
+
+/** Điền các mục còn trống của hợp đồng thuộc loại này từ chữ đã lưu. Không ghi đè giá trị đã có. */
+function rescanContracts_(maLoai, u) {
+  var type = contractTypesMap_()[maLoai];
+  if (!type || !type.truong.length) return 0;
+  var list = T_('HopDong').filter(function (d) { return d.ma_loai === maLoai && d.hieu_luc !== DELETED; });
+  if (!list.length) return 0;
+  var texts = contractTexts_(list.map(function (d) { return d.id; })), n = 0;
+  list.forEach(function (d) { if (texts[d.id] && fillFields_(d, type, texts[d.id])) { d.sua_boi = u.username; d.sua_luc = nowIso_(); T_('HopDong').update(d); n++; } });
+  return n;
+}
+
+function fillFields_(d, type, text) {
+  var vals = parseJson_(d.truong, {}), auto = String(d.tu_doc || '').split(',').filter(String), got = false;
+  var need = type.truong.filter(function (f) { return !vals[f.key]; });
+  if (!need.length) return false;
+  var found = readFields_(text, need);
+  need.forEach(function (f) { if (found[f.key]) { vals[f.key] = found[f.key]; if (auto.indexOf(f.key) < 0) auto.push(f.key); got = true; } });
+  if (got) { d.truong = JSON.stringify(vals); d.tu_doc = auto.join(','); }
+  return got;
+}
+
+/** Đọc lại chữ từ các file đã lưu của một hợp đồng (khi lúc tải lên chưa đọc được), rồi điền ô trống. */
+function hRereadContract_(u, p) {
+  mustEditContracts_(u);
+  var id = contractById_(p.id).id;
+  var files = parseFiles_(contractById_(id).files), read = [], errors = [];
+  // Nhận dạng chữ mất thời gian: làm ngoài khóa để không chặn người khác lưu
+  files.forEach(function (f) {
+    try {
+      if (!OCR_MIME.test(f.mime)) fail_('không đọc được loại file này');
+      var bytes = DriveApp.getFileById(f.id).getBlob().getBytes();
+      if (bytes.length > OCR_MAX_BYTES) fail_('file lớn hơn 10 MB');
+      read.push({ id: f.id, text: ocrText_(bytes, f.mime, f.name) });
+    } catch (e) { errors.push(f.name + ': ' + (e && e.message ? e.message : e)); }
+  });
+  return withLock_(function () {
+    resetCtx_();
+    var d = contractById_(id), live = parseFiles_(d.files).map(function (f) { return f.id; });
+    read = read.filter(function (r) { return cleanText_(r.text) && live.indexOf(r.id) >= 0; });
+    var ids = read.map(function (r) { return r.id; });
+    if (ids.length) T_('HopDongChu').removeWhere(function (r) { return r.hop_dong_id === id && ids.indexOf(r.file_id) >= 0; });
+    read.forEach(function (r) { saveContractText_(id, r.id, r.text); });
+    var type = contractTypesMap_()[d.ma_loai], text = contractTexts_([id])[id] || '';
+    var got = !!(type && text && fillFields_(d, type, text));
+    if (got) { d.sua_boi = u.username; d.sua_luc = nowIso_(); T_('HopDong').update(d); }
+    return { read: read.length, total: files.length, filled: got, errors: errors };
+  });
+}
+
+/* ---------- Tìm trong nội dung ---------- */
+
+/** Bỏ dấu cả chuỗi một lần (nhanh cho văn bản dài). Chuỗi đã chuẩn hóa NFC thì giữ nguyên độ dài. */
+function foldText_(s) { return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase(); }
+
+function hSearchContracts_(u, p) {
+  mustSeeContracts_(u);
+  var words = foldText_(str_(p.q).slice(0, 100)).split(/\s+/).filter(String);
+  if (!words.length || words.join('').length < 2) return [];
+  var live = {}; T_('HopDong').all().forEach(function (d) { if (d.hieu_luc !== DELETED && d.hieu_luc !== REPLACED) live[d.id] = true; });
+  var texts = contractTexts_(null), out = [];
+  Object.keys(texts).forEach(function (id) {
+    if (!live[id]) return;
+    var raw = texts[id].replace(/\s/g, ' '), f = foldText_(raw), src = f.length === raw.length ? raw : f;
+    // ưu tiên đúng cụm từ; nếu không có thì các từ phải nằm gần nhau
+    var at = f.indexOf(words.join(' ')), len = words.join(' ').length;
+    for (var i = f.indexOf(words[0]), n = 0; at < 0 && i >= 0 && n < 500; i = f.indexOf(words[0], i + 1), n++) {
+      var win = f.slice(Math.max(0, i - 120), i + 200);
+      if (words.every(function (w) { return win.indexOf(w) >= 0; })) { at = i; len = words[0].length; }
+    }
+    if (at < 0) return;
+    var a = Math.max(0, at - 70), b = Math.min(src.length, at + len + 110);
+    out.push({ id: id, truoc: (a ? '…' : '') + src.slice(a, at), khop: src.slice(at, at + len), sau: src.slice(at + len, b) + (b < src.length ? '…' : '') });
+  });
+  return out.slice(0, 200);
+}
+
+/* ---------- Tự đọc nội dung hợp đồng ---------- */
+
+/** p.text: chữ có sẵn trong PDF; p.file: ảnh/PDF scan/Word để Google Drive đọc. Trả về chữ và các ô đoán được. */
+function hReadContract_(u, p) {
+  mustEditContracts_(u);
+  var text = String(p.text || '').slice(0, MAX_TEXT), source = 'text';
+  if (p.file && p.file.data) {
+    var mime = String(p.file.mime || '');
+    if (!OCR_MIME.test(mime)) fail_('Chỉ tự đọc được PDF, Word và ảnh JPG/PNG.');
+    var bytes = Utilities.base64Decode(p.file.data);
+    if (bytes.length > OCR_MAX_BYTES) fail_('File quá lớn để đọc tự động (tối đa 10 MB).');
+    text = ocrText_(bytes, mime, p.file.name || 'hop-dong').slice(0, MAX_TEXT); source = 'ocr';
+  }
+  text = cleanText_(text);
+  return { source: source, text: text, found: parseContract_(text, today_(), str_(config_().ten_cong_ty)) };
+}
+
+/** Đọc các mục riêng của một loại hợp đồng từ chữ đã có (khi đổi loại hoặc sau khi đọc file). */
+function hReadContractFields_(u, p) {
+  mustEditContracts_(u);
+  var type = contractTypesMap_()[String(p.ma_loai || '')];
+  return type ? readFields_(cleanText_(String(p.text || '').slice(0, MAX_TEXT)), type.truong) : {};
+}
+
+function kwRegex_(kw) { return foldText_(cleanText_(kw)).replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&').replace(/\s+/g, '\\s+'); }
+
+/** Tìm giá trị đứng sau từ khóa. Ưu tiên chỗ có dấu ":" ngay sau từ khóa. */
+function readFields_(text, fields) {
+  var f = foldVi_(text), out = {};
+  fields.forEach(function (fd) {
+    var kws = (fd.tu_khoa && fd.tu_khoa.length ? fd.tu_khoa : [fd.ten]);
+    for (var colon = 1; colon >= 0 && !out[fd.key]; colon--) {
+      for (var k = 0; k < kws.length && !out[fd.key]; k++) {
+        var src = kwRegex_(kws[k]); if (!src) continue;
+        var re = new RegExp('(^|[^a-z0-9])' + src + (colon ? '\\s*(?:\\([^)\\n]{0,60}\\))?\\s*:' : '(?![a-z0-9])'), 'g'), m, n = 0;
+        while ((m = re.exec(f)) && n++ < 30 && !out[fd.key]) {
+          var v = valueAfter_(text, f, m.index + m[0].length, fd.kieu);
+          if (v) out[fd.key] = v;
+        }
+      }
+    }
+  });
+  return out;
+}
+
+function valueAfter_(text, f, at, kind) {
+  if (kind === 'ngay') { var ds = findDates_(f.slice(at, at + 120)); return ds.length ? ds[0].ymd : ''; }
+  if (kind === 'tien') return moneyIn_(f.slice(at, at + 160));
+  var rest = text.slice(at, at + 600).replace(/^[\s:\-–.]+/, '');
+  var line = rest.split('\n')[0].trim();
+  // câu dài bị ngắt dòng trong PDF: nối tiếp tới hết câu
+  var more = rest.split('\n').slice(1);
+  while (more.length && line.length < 300 && !/[.;:]$/.test(line) && /^[a-zà-ỹđ(]/.test(more[0].trim())) line += ' ' + more.shift().trim();
+  return line.slice(0, 400).replace(/[;,\s]+$/, '');
+}
+
+/** Số tiền đầu tiên: có dấu ngăn nghìn, hoặc có đơn vị tiền đi kèm. */
+function moneyIn_(f) {
+  var m = /\d{1,3}(?:[.,]\d{3})+(?:[.,]\d{1,2})?(?!\d)/.exec(f), n = /(\d+(?:[.,]\d+)?)\s*(ty|trieu|nghin|dong|vnd|d)(?![a-z])/.exec(f);
+  if (m && /^\s*(?:usd|us\$|do la|eur)/.test(f.slice(m.index + m[0].length))) return ''; // ngoại tệ: để người dùng tự nhập
+  if (m && (!n || m.index <= n.index)) return moneyDigits_(m[0]);
+  if (!n) return '';
+  var mul = { ty: 1e9, trieu: 1e6, nghin: 1e3 }[n[2]] || 1;
+  return mul === 1 ? moneyDigits_(n[1]) : String(Math.round(parseFloat(n[1].replace(',', '.')) * mul));
+}
+
+function parseContract_(text, today, ownNames) {
+  var f = foldVi_(text), out = { so_hop_dong: '', ten: '', doi_tac: '', mst: '', gia_tri: '', ngay_ky: '', ngay_hieu_luc: '', ngay_het_han: '', cach_tinh_han: '' };
+  if (!text) return out;
+  var m;
+  // Số hợp đồng: "Số: 12/2026/HĐDV" ở phần đầu
+  m = /(?:^|\n)[^\n]{0,40}?(?:hop dong so|so hop dong|hd so|so)\s*[:.]?\s*([a-z0-9][a-z0-9\/\-_.&]{2,40})/.exec(f.slice(0, 3000));
+  if (m && /\d/.test(m[1])) { var s0 = m.index + m[0].length - m[1].length; out.so_hop_dong = text.substr(s0, m[1].length).replace(/[.\-\/_]+$/, ''); }
+  // Tên: dòng đầu bắt đầu bằng "HỢP ĐỒNG …" (viết hoa)
+  text.slice(0, 3000).split('\n').some(function (l) {
+    l = l.trim();
+    if (!/^HỢP ĐỒNG(\s|$)/.test(l) || l !== l.toUpperCase() || /\d{2,}/.test(l)) return false;
+    out.ten = l.charAt(0) + l.slice(1, 150).toLowerCase(); return true;
+  });
+  // Đối tác: tên đứng sau "Bên A/B/…" mà không phải công ty mình
+  var own = String(ownNames || '').split(/[,;]+/).map(function (x) { return foldText_(x).trim(); }).filter(String);
+  var isOwn = function (x) { x = foldText_(x).replace(/\s+/g, ' '); return own.some(function (o) { return x.indexOf(o) >= 0; }); };
+  var pos = -1, head = f.slice(0, 8000), pre = /(?:^|\n)\s*(?:[ivx\d]+[.)]\s*)?(?:ben\s+(?:[abc]|ban|mua|thue|cho thue|cung cap|su dung|giao|nhan|dai ly)(?![a-z])[^:\n]{0,40}:?|(?:ten\s+)?(?:cong ty|don vi|doanh nghiep)\s*:)\s*/g;
+  var names = [];
+  while ((m = pre.exec(head))) {
+    var at = m.index + m[0].length, line = text.slice(at, at + 200).split('\n')[0].replace(/^[\s:\-–]+/, '').trim();
+    // "BÊN A: (Bên thuê)" hoặc tên nằm trước dấu ":" -> lấy lại phần có chữ "công ty"
+    var whole = text.slice(m.index, at + 200).replace(/^\n/, '').split('\n').slice(0, 2).join(' ');
+    var c = /((?:c[oô]ng ty|doanh nghi[eệ]p|h[oộ] kinh doanh|h[oợ]p t[aá]c x[aã]|ng[aâ]n h[aà]ng|kh[aá]ch s[aạ]n|chi nh[aá]nh)\s[^:;\n]{3,150})/i.exec(whole);
+    var name = c ? c[1] : line;
+    names.push({ name: name, at: at });
+    pre.lastIndex = Math.max(pre.lastIndex, m.index + 1);
+  }
+  names.some(function (n) {
+    var clean = n.name.replace(/\s*(?:\(|,|–| - |địa chỉ|mã số thuế|đại diện|sau đây).*$/i, '').replace(/[.;:\s]+$/, '').trim();
+    if (clean.length < 4 || isOwn(n.name) || /^(dia chi|dien thoai|dai dien|ma so)/.test(foldText_(clean))) return false;
+    out.doi_tac = clean; pos = n.at; return true;
+  });
+  if (pos >= 0) {
+    m = /(?:ma so thue|mst|ma so doanh nghiep)[^\d\n]{0,20}(\d{10}(?:\s?-\s?\d{3})?)/.exec(f.slice(pos, pos + 1200));
+    if (m) out.mst = m[1].replace(/\s/g, '');
+  }
+  // Giá trị
+  ['tong gia tri hop dong', 'gia tri hop dong', 'tong gia tri', 'tong cong', 'gia thue', 'tong tien'].some(function (k) {
+    var re = new RegExp(k.replace(/ /g, '\\s+'), 'g'), x;
+    while ((x = re.exec(f))) { var v = moneyIn_(f.slice(x.index + x[0].length, x.index + x[0].length + 160)); if (v) { out.gia_tri = v; return true; } }
+    return false;
+  });
+  // Ngày ký, hiệu lực, hết hạn
+  var dates = findDates_(f);
+  var firstAfter = function (re, win) {
+    var x; re.lastIndex = 0;
+    while ((x = re.exec(f))) {
+      var end = x.index + x[0].length;
+      var d = dates.filter(function (y) { return y.idx + 4 >= end && y.idx - end <= win; })[0];
+      if (d) return d.ymd;
+    }
+    return '';
+  };
+  out.ngay_ky = firstAfter(/hom nay,?\s*(?=ngay)|ngay ky(?: hop dong)?\s*:?|(?:ky|lap) ngay|duoc (?:ky|lap)[^\n]{0,30}?(?=ngay)/g, 12);
+  var RANGE = /(?:hieu luc|thoi han|thoi gian)[^\n]{0,80}?(?:tu|ke tu)\s*(?=ngay|\d)/g, r;
+  while ((r = RANGE.exec(f)) && !out.ngay_het_han) {
+    var e = r.index + r[0].length;
+    for (var i = 0; i + 1 < dates.length; i++) {
+      if (dates[i].idx < e - 1 || dates[i].idx > e + 10) continue;
+      if (/^[\s,]*(?:cho )?(?:den|toi|-)\s*(?:het)?\s*(?:ngay)?\s*$/.test(f.slice(dates[i].idx + dates[i].len, dates[i + 1].idx)) && dates[i + 1].ymd > dates[i].ymd) { out.ngay_hieu_luc = dates[i].ymd; out.ngay_het_han = dates[i + 1].ymd; }
+      break;
+    }
+  }
+  if (!out.ngay_hieu_luc) out.ngay_hieu_luc = firstAfter(/(?:co )?hieu luc (?:ke )?tu\s*(?=ngay|\d)|ngay (?:co )?hieu luc\s*:?/g, 12);
+  if (!out.ngay_het_han) out.ngay_het_han = firstAfter(/ngay het han(?: hop dong)?\s*:?|het hieu luc(?: vao)?\s*(?=ngay|\d)|(?:hieu luc|gia tri|thoi han)[^\n.]{0,60}?den (?:het )?(?=ngay|\d)/g, 12);
+  if (!out.ngay_het_han) {
+    m = /thoi (?:han|gian)[^\n]{0,80}?(\d{1,3})\s*(?:\([^)]{0,30}\)\s*)?(thang|nam|ngay)(?![a-z])[^\n]{0,20}?ke\s+tu/.exec(f);
+    var from = out.ngay_hieu_luc || out.ngay_ky;
+    if (m && from && +m[1] > 0) {
+      var p = from.split('-').map(Number), k = +m[1], mon = m[2] === 'nam' ? k * 12 : k;
+      var t = m[2] === 'ngay' ? new Date(Date.UTC(p[0], p[1] - 1, p[2] + k)) : new Date(Date.UTC(p[0], p[1] - 1 + mon, p[2]));
+      if (m[2] !== 'ngay' && t.getUTCDate() !== p[2]) t = new Date(Date.UTC(p[0], p[1] + mon, 0));
+      out.ngay_het_han = t.toISOString().slice(0, 10);
+      out.cach_tinh_han = k + ' ' + { thang: 'tháng', nam: 'năm', ngay: 'ngày' }[m[2]] + ' kể từ ' + fmtVn_(from);
+    }
+  }
+  var base = out.ngay_hieu_luc || out.ngay_ky;
+  if (base && out.ngay_het_han && out.ngay_het_han < base) { out.ngay_het_han = ''; out.cach_tinh_han = ''; }
+  return out;
+}
+
+/* ============================================================
  * NHẮC HẠN (trigger hằng ngày)
  * ============================================================ */
 
@@ -1387,9 +1947,7 @@ function buildReminders_() {
   var sent = {};
   T_('NhatKyNhac').all().forEach(function (r) { sent[r.key + '|' + r.kenh] = true; });
   var items = [];
-  T_('HoSo').all().forEach(function (d) {
-    if (!isLive_(d) || !d.ngay_het_han || !ships[d.ma_tau]) return;
-    var t = types[d.ma_loai] || { ten_loai: d.ma_loai };
+  var consider = function (d, t, ship, isContract) {
     var moc = t.moc_nhac ? String(t.moc_nhac).split(',').map(Number).filter(function (x) { return x > 0; }).sort(function (a, b) { return a - b; }) : defMoc;
     var days = daysBetween_(today, d.ngay_het_han);
     var key = null, label = '';
@@ -1401,14 +1959,25 @@ function buildReminders_() {
       if (hit === undefined) return;
       key = d.id + '|M' + hit; label = 'Còn ' + days + ' ngày (mốc ' + hit + ' ngày)';
     }
-    items.push({ key: key, doc: d, ship: ships[d.ma_tau], type: t, days: days, label: label });
+    items.push({ key: key, doc: d, ship: ship, type: t, days: days, label: label, hop_dong: !!isContract });
+  };
+  T_('HoSo').all().forEach(function (d) {
+    if (isLive_(d) && d.ngay_het_han && ships[d.ma_tau]) consider(d, types[d.ma_loai] || { ten_loai: d.ma_loai }, ships[d.ma_tau]);
+  });
+  // Hợp đồng đi chung bản nhắc: cột "tàu" là đối tác, người phụ trách hợp đồng nhận tin
+  var cTypes = contractTypesMap_();
+  T_('HopDong').all().forEach(function (d) {
+    if (d.hieu_luc !== CURRENT || !d.ngay_het_han) return;
+    consider({ id: d.id, ma_tau: '', so_hieu: d.so_hop_dong, ngay_het_han: d.ngay_het_han },
+      { ten_loai: contractName_(d), moc_nhac: (cTypes[d.ma_loai] || {}).moc_nhac },
+      { ma_tau: '', ten_tau: d.doi_tac, nguoi_phu_trach: d.nguoi_phu_trach, hop_dong: true }, true);
   });
   items.sort(function (a, b) { return a.days - b.days; });
   return {
     today: today, items: items, sent: sent,
     summary: {
       today: today,
-      items: items.map(function (x) { return { ten_tau: x.ship.ten_tau, ten_loai: x.type.ten_loai, ngay_het_han: x.doc.ngay_het_han, days: x.days, label: x.label, da_gui: !!sent[x.key + '|email'], nguoi_nhan: recipientsFor_(x.ship).map(function (r) { return r.email; }).filter(String), da_gui_zalo: !!sent[x.key + '|zalo_bot'], nguoi_nhan_zalo: recipientsFor_(x.ship).filter(function (r) { return r.zalo_id; }).map(function (r) { return r.ho_ten || r.username; }) }; })
+      items: items.map(function (x) { return { hop_dong: x.hop_dong, ten_tau: x.ship.ten_tau, ten_loai: x.type.ten_loai, ngay_het_han: x.doc.ngay_het_han, days: x.days, label: x.label, da_gui: !!sent[x.key + '|email'], nguoi_nhan: recipientsFor_(x.ship).map(function (r) { return r.email; }).filter(String), da_gui_zalo: !!sent[x.key + '|zalo_bot'], nguoi_nhan_zalo: recipientsFor_(x.ship).filter(function (r) { return r.zalo_id; }).map(function (r) { return r.ho_ten || r.username; }) }; })
     }
   };
 }
@@ -1418,7 +1987,7 @@ function recipientsFor_(ship) {
   var out = [];
   var add = function (u) { if (!out.some(function (x) { return x.username === u.username; })) out.push(u); };
   users.forEach(function (u) { if (u.vai_tro === 'admin') add(u); });
-  if (ship.nguoi_phu_trach) { var pt = users.filter(function (u) { return u.username === ship.nguoi_phu_trach; })[0]; if (pt) add(pt); }
+  if (ship.nguoi_phu_trach) { var pt = users.filter(function (u) { return u.username === ship.nguoi_phu_trach && (!ship.hop_dong || contractRight_(u)); })[0]; if (pt) add(pt); }
   return out;
 }
 
@@ -1431,7 +2000,7 @@ function runReminders_() {
   var useZns = bool_(cfg.zalo_bat), useBot = zaloBotOn_();
   var pending = notSent('email');
   var anyPending = built.items.filter(function (x) {
-    return !built.sent[x.key + '|email'] || (useZns && !built.sent[x.key + '|zalo']) || (useBot && !built.sent[x.key + '|zalo_bot']);
+    return !built.sent[x.key + '|email'] || (useZns && !x.hop_dong && !built.sent[x.key + '|zalo']) || (useBot && !built.sent[x.key + '|zalo_bot']);
   });
   var res = { today: built.today, checked: built.items.length, emails: 0, zalo: 0, items: anyPending.length, errors: [] };
   if (!anyPending.length) return res;
@@ -1442,7 +2011,10 @@ function runReminders_() {
     recipientsFor_(x.ship).forEach(function (u) { if (u.email) (byEmail[u.email.toLowerCase()] = byEmail[u.email.toLowerCase()] || []).push(x); });
   });
   if (pending.length) String(cfg.email_nhan_them || '').split(/[,;\s]+/).filter(function (e) { return /@/.test(e); }).forEach(function (e) {
-    byEmail[e.toLowerCase()] = pending.slice(); // người nhận thêm nhận toàn bộ danh sách
+    // người nhận thêm nhận mọi giấy tờ tàu; hợp đồng thì chỉ gửi người được cấp quyền
+    var mine = byEmail[e.toLowerCase()] || [];
+    var all = pending.filter(function (x) { return !x.hop_dong || mine.indexOf(x) >= 0; });
+    if (all.length) byEmail[e.toLowerCase()] = all;
   });
 
   var log = T_('NhatKyNhac');
@@ -1485,7 +2057,7 @@ function runReminders_() {
   }
 
   if (useZns) {
-    notSent('zalo').forEach(function (x) {
+    notSent('zalo').filter(function (x) { return !x.hop_dong; }).forEach(function (x) { // mẫu ZNS đã duyệt chỉ dành cho giấy tờ tàu
       var phones = recipientsFor_(x.ship).map(function (u) { return u.sdt; }).filter(String);
       var ok = [];
       phones.forEach(function (ph) {
@@ -1502,22 +2074,22 @@ function emailShell_(title, inner) {
   return '<div style="font-family:Arial,Helvetica,sans-serif;max-width:680px;margin:0 auto;color:#222">' +
     '<div style="background:#8B1E2E;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0"><div style="font-size:12px;letter-spacing:2px">BIEN NGOC CRUISES</div><div style="font-size:18px;font-weight:bold;margin-top:4px">' + escHtml_(title) + '</div></div>' +
     '<div style="border:1px solid #e5d5d8;border-top:0;padding:16px 20px;border-radius:0 0 8px 8px">' + inner + '</div>' +
-    '<p style="font-size:11px;color:#888;margin-top:12px">Email tự động từ hệ thống quản lý hồ sơ tàu. Gia hạn giấy tờ trong hệ thống để dừng nhắc.</p></div>';
+    '<p style="font-size:11px;color:#888;margin-top:12px">Email tự động từ hệ thống quản lý hồ sơ tàu. Gia hạn giấy tờ (hoặc gia hạn, thanh lý hợp đồng) trong hệ thống để dừng nhắc.</p></div>';
 }
 
 function reminderEmail_(list, appUrl, name) {
   var rows = list.map(function (x) {
     var color = x.days <= 0 ? '#b3261e' : '#a15c00';
-    var link = appUrl ? '<a href="' + escHtml_(appUrl + '?tau=' + encodeURIComponent(x.ship.ma_tau)) + '" style="color:#8B1E2E">Mở</a>' : '';
-    return '<tr><td style="padding:8px;border-bottom:1px solid #eee"><b>' + escHtml_(x.ship.ten_tau) + '</b><br><span style="color:#888;font-size:12px">' + escHtml_(x.ship.ma_tau) + '</span></td>' +
+    var link = appUrl ? '<a href="' + escHtml_(appUrl + (x.hop_dong ? '?hd=' + encodeURIComponent(x.doc.id) : '?tau=' + encodeURIComponent(x.ship.ma_tau))) + '" style="color:#8B1E2E">Mở</a>' : '';
+    return '<tr><td style="padding:8px;border-bottom:1px solid #eee"><b>' + escHtml_(x.ship.ten_tau) + '</b><br><span style="color:#888;font-size:12px">' + escHtml_(x.hop_dong ? 'Hợp đồng' : x.ship.ma_tau) + '</span></td>' +
       '<td style="padding:8px;border-bottom:1px solid #eee">' + escHtml_(x.type.ten_loai) + (x.doc.so_hieu ? '<br><span style="color:#888;font-size:12px">Số ' + escHtml_(x.doc.so_hieu) + '</span>' : '') + '</td>' +
       '<td style="padding:8px;border-bottom:1px solid #eee">' + fmtVn_(x.doc.ngay_het_han) + '</td>' +
       '<td style="padding:8px;border-bottom:1px solid #eee;color:' + color + ';font-weight:bold">' + escHtml_(x.label) + '</td>' +
       '<td style="padding:8px;border-bottom:1px solid #eee">' + link + '</td></tr>';
   }).join('');
-  var inner = '<p>Các giấy tờ dưới đây cần được gia hạn:</p>' +
+  var inner = '<p>Các giấy tờ, hợp đồng dưới đây cần được gia hạn:</p>' +
     '<table style="border-collapse:collapse;width:100%;font-size:14px"><thead><tr style="background:#f7eef0;text-align:left">' +
-    '<th style="padding:8px">Tàu</th><th style="padding:8px">Giấy tờ</th><th style="padding:8px">Hết hạn</th><th style="padding:8px">Tình trạng</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<th style="padding:8px">Tàu / Đối tác</th><th style="padding:8px">Giấy tờ / Hợp đồng</th><th style="padding:8px">Hết hạn</th><th style="padding:8px">Tình trạng</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
     (appUrl ? '<p style="margin-top:16px"><a href="' + escHtml_(appUrl) + '" style="background:#8B1E2E;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none">Mở hệ thống hồ sơ</a></p>' : '');
   return emailShell_('Nhắc hạn giấy tờ tàu', inner);
 }
