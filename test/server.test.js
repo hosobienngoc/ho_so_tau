@@ -477,7 +477,7 @@ test('bảng cũ thiếu cột mới (zalo_id): tự thêm cột khi dùng, khô
   env.ok(admin, 'zaloPending'); // đặt webhook
   env.ctx.doPost({ parameter: { zalo_hook: env.state.props.ZALO_BOT_HOOK }, postData: { contents: JSON.stringify({ event_name: 'message.text.received', message: { message_id: 'x', text: 'hi', from: { display_name: 'Chị Xem' }, chat: { id: 'Z-X', chat_type: 'PRIVATE' } } }) } });
   assert.equal(env.ok(admin, 'saveUser', { username: 'xem', ho_ten: 'Người Xem', vai_tro: 'viewer', tau: 'B', zalo_id: 'Z-X' }).zalo, true);
-  assert.deepEqual(sh.data[0].slice(-2), ['zalo_id', 'zalo_ten']);
+  assert.deepEqual(sh.data[0].slice(-3), ['zalo_id', 'zalo_ten', 'hop_dong']);
   assert.ok(env.ok(admin, 'listUsers').find((u) => u.username === 'xem').zalo);
 });
 

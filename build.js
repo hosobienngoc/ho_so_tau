@@ -60,7 +60,7 @@ const mod = (p) => require.resolve(p, { paths: [ROOT] });
     'var base = location.origin + location.pathname.replace(/index\\.html$/, "");' +
     'var api = String(C.apiUrl || "").trim();' +
     'if (!/^https:\\/\\/script\\.google\\.com\\/(a\\/macros\\/[A-Za-z0-9.\\-]+|macros)\\/s\\/[A-Za-z0-9_\\-]+\\/exec$/.test(api) && !/^http:\\/\\/localhost(:\\d+)?\\//.test(api)) api = "";' +
-    'return { mode: q.get("p") ? "public" : "app", publicToken: clean(q.get("p")), openShip: clean(q.get("tau")), appUrl: base, frontUrl: base,' +
+    'return { mode: q.get("p") ? "public" : "app", publicToken: clean(q.get("p")), openShip: clean(q.get("tau")), openContract: clean(q.get("hd")), appUrl: base, frontUrl: base,' +
     ' name: C.name || "Hồ sơ tàu Biển Ngọc", ready: true, web: true, apiUrl: api, build: "__BUILD__" };' +
     '})()';
   const webHead = [

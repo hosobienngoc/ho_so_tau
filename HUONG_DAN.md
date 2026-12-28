@@ -43,6 +43,20 @@ Khi thêm giấy tờ hoặc bấm "Gia hạn" / "+ Bản mới", chỉ cần ch
 - Ô bạn đã tự gõ sẽ không bị ghi đè. Nếu không đọc được, bấm "🔍 Thử lại" hoặc nhập tay.
 - Để dùng được, Apps Script phải có tệp `appsscript.json` mới (bật dịch vụ Drive API). Nếu báo "Chưa bật dịch vụ Drive API", hãy cập nhật cả `Code.gs` và `appsscript.json` theo phần dưới.
 
+## Hợp đồng công ty
+
+Mục **Hợp đồng** trên thanh menu quản lý hợp đồng với các đối tác, tách khỏi hồ sơ tàu.
+
+- **Thêm hợp đồng**: chọn file PDF, Word hoặc ảnh. Hệ thống tự đọc số hợp đồng, tên, đối tác, mã số thuế, giá trị, ngày ký, ngày hiệu lực, ngày hết hạn và tô vàng các ô đã điền. Luôn đối chiếu với hợp đồng trước khi lưu. Bản scan dài hoặc mờ có thể đọc thiếu.
+- **Tìm nhanh**: gõ tên đối tác, số hợp đồng, số tiền hoặc một cụm từ nằm trong file. Không cần gõ dấu. Kết quả hiện đoạn chữ có cụm từ đó.
+- **Nội dung cần đọc theo từng loại**: vào **Quản trị → Loại hợp đồng**, chọn loại, thêm mục (VD "Đặt cọc") và từ khóa đứng trước thông tin đó trong hợp đồng (VD "tiền đặt cọc, tiền ký quỹ"). Khi lưu, các hợp đồng cũ cùng loại được đọc lại để điền ô còn trống; ô đã có thì giữ nguyên. Mục tự đọc chưa ai kiểm tra có dấu 🔍.
+- **Gia hạn** tạo bản mới và giữ bản cũ. **Thanh lý** ngừng nhắc hạn nhưng vẫn giữ hồ sơ để tra cứu.
+- **Nhắc hạn** qua email và Zalo Bot cùng lịch với giấy tờ tàu, gửi cho quản trị viên và người phụ trách hợp đồng.
+- **Ai xem được**: chỉ quản trị viên. Muốn cho người khác xem hoặc sửa, mở tài khoản của họ trong **Quản trị → Người dùng** và chọn quyền ở ô **Hợp đồng công ty**.
+- Nếu tự nhận nhầm công ty mình là đối tác, sửa ô "Tên công ty mình" trong **Quản trị → Cấu hình**.
+
+File nằm trong thư mục Drive `HoSoTau - Bien Ngoc/_HopDong`, chia theo loại.
+
 ## Vai trò
 
 | Vai trò | Được làm |
