@@ -22,7 +22,7 @@ test('hệ thống đang chạy bản cũ: có ngay xuồng và 3 loại giấy,
   const { env, admin } = fleet();
   env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'BAO_HIEM', so_hieu: 'BH1', ngay_het_han: addDays(200), uploads: up() });
   // đưa bảng về dạng bản 2.4.0 (chưa có các cột xuồng)
-  for (const [name, cols] of [['Tau', 4], ['LoaiGiayTo', 1]]) { const sh = env.sheet(name); sh.data = sh.data.map((r) => r.slice(0, r.length - cols)); }
+  for (const [name, cols] of [['Tau', 4], ['LoaiGiayTo', 2]]) { const sh = env.sheet(name); sh.data = sh.data.map((r) => r.slice(0, r.length - cols)); }
   assert.ok(!rows(env, 'Tau')[0].includes('co_xuong') && !rows(env, 'LoaiGiayTo')[0].includes('doi_tuong'));
   const d = env.ok(admin, 'getShip', { ma_tau: 'A' });
   assert.equal(d.ship.co_xuong, true);

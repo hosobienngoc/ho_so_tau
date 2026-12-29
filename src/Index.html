@@ -67,6 +67,12 @@ h3{font-size:15px;margin:0}
 .sortbar .fltbtn{background:var(--brand-l);border-color:var(--brand-l);color:var(--brand)}
 .boatbar{margin-top:30px;padding-top:20px;border-top:1px solid var(--line)}
 .boat-acts{gap:8px}
+.hans{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.hans>div{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;padding:5px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px}
+.hans span{color:var(--ink2)}.hans i{font-style:normal;font-weight:600}
+.hans .soon b,.hans .soon i{color:var(--amber)}.hans .expired b,.hans .expired i{color:var(--red)}
+.hanbox{border:1px solid var(--line);border-radius:10px;padding:12px}
+.hangrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
 .mbinfo p{margin:12px 0 0}
 .boat-t{min-width:0;flex:1 1 200px;overflow-wrap:anywhere}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
@@ -619,7 +625,7 @@ function viewDash() {
     var c = d.counts;
     var rows = d.items.map(function (x) {
       return '<tr class="click" data-ship="' + esc(x.ma_tau) + '" data-loai="' + esc(x.ma_loai || '') + '"><td><b>' + esc(x.ten_tau) + '</b><div class="small muted">' + esc(x.ma_tau) + '</div></td><td>' + esc(x.ten_loai) +
-        (x.so_hieu ? '<div class="small muted">Số ' + esc(x.so_hieu) + '</div>' : '') + '</td><td class="nowrap">' + vn(x.ngay_het_han) + '</td><td>' + chip(x.status, x.status_label) + '</td></tr>';
+        (x.so_hieu ? '<div class="small muted">Số ' + esc(x.so_hieu) + '</div>' : '') + hansDue(x) + '</td><td class="nowrap">' + vn(x.ngay_het_han) + '</td><td>' + chip(x.status, x.status_label) + '</td></tr>';
     }).join('');
     var mg = [], mIdx = {};
     d.missing.forEach(function (x) { if (!mIdx[x.ma_tau]) { mIdx[x.ma_tau] = { ma_tau: x.ma_tau, ten_tau: x.ten_tau, list: [] }; mg.push(mIdx[x.ma_tau]); } mIdx[x.ma_tau].list.push(x.ten_loai); });
@@ -652,6 +658,14 @@ function viewDash() {
     drawCalendar($('#calCard'), (d.calendar || []).concat((hds || []).map(function (x) { return { d: x.d, hd: x.id, ten_tau: x.doi_tac, ten_loai: x.ten, so_hieu: x.so_hieu, status: x.status }; })), d.today);
     $$('.stat', main).forEach(function (b) { b.onclick = function () { S.shipFilter = b.dataset.f; go('ships'); }; });
   }).catch(function (e) { main.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+}
+
+// Giấy có nhiều hạn: ghi rõ hạn nào đã hết hoặc sắp hết
+function hansDue(x) {
+  return (x.cac_han || []).filter(function (h) { return h.status !== 'ok'; }).map(function (h) { return '<div class="small">' + esc(h.ten) + ': <b>' + vn(h.ngay) + '</b></div>'; }).join('');
+}
+function hansHtml(x) {
+  return (x.cac_han || []).length ? '<div class="hans">' + x.cac_han.map(function (h) { return '<div class="' + esc(h.status) + '"><span>' + esc(h.ten) + '</span><b>' + vn(h.ngay) + '</b>' + (h.status === 'ok' ? '' : '<i>' + esc(h.status_label) + '</i>') + '</div>'; }).join('') + '</div>' : '';
 }
 
 // Dòng giấy tờ ở Tổng quan / lịch: mở thẳng chi tiết giấy tờ đó (dòng không có loại giấy thì mở tàu)
@@ -981,8 +995,8 @@ function docHtml(x, canEdit, isAdmin, old) {
     '<div class="row" style="gap:8px">' + (x.so_hieu ? '<b>Số ' + esc(x.so_hieu) + '</b>' : '<b>' + esc(x.ten_loai) + '</b>') +
     (old ? chip('gray', 'Đã thay thế') : chip(x.status, x.status_label)) + (x.cong_khai && !old ? chip('pub', 'Công khai') : '') + '</div>' +
     '<div class="meta muted">' + (x.co_quan_cap ? '<span>Cơ quan cấp: <b>' + esc(x.co_quan_cap) + '</b></span>' : '') +
-    '<span>Ngày cấp: <b>' + vn(x.ngay_cap) + '</b></span>' + '<span>Hết hạn: <b>' + (x.ngay_het_han ? vn(x.ngay_het_han) : 'Không thời hạn') + '</b></span></div>' +
-    (x.ghi_chu ? '<div class="small muted" style="margin-top:4px">' + esc(x.ghi_chu) + '</div>' : '') +
+    '<span>Ngày cấp: <b>' + vn(x.ngay_cap) + '</b></span>' + '<span>' + ((x.cac_han || []).length ? 'Hạn gần nhất' : 'Hết hạn') + ': <b>' + (x.ngay_het_han ? vn(x.ngay_het_han) : 'Không thời hạn') + '</b></span></div>' +
+    hansHtml(x) + (x.ghi_chu ? '<div class="small muted" style="margin-top:4px">' + esc(x.ghi_chu) + '</div>' : '') +
     '<div class="files">' + (files || '<span class="small muted">Không có file đính kèm</span>') + '</div>' +
     '<div class="small muted" style="margin-top:6px">Cập nhật ' + vnTime(x.sua_luc) + ' bởi ' + esc(x.sua_boi) + '</div>' +
     '</div>' + (canEdit ? '<div class="row" style="align-items:flex-start;gap:6px">' +
@@ -997,6 +1011,15 @@ function getTypes() { return S.types ? Promise.resolve(S.types) : call('listType
 function readAsDataUrl(file) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsDataURL(file); }); }
 
 function fileToB64(file) { return readAsDataUrl(file).then(function (u) { return u.split(',')[1]; }); }
+
+function rotateImage(f, deg) {
+  var bin = atob(f.data), arr = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return decodeImage(new Blob([arr], { type: f.mime })).then(function (bmp) {
+    var c = document.createElement('canvas'); c.width = bmp.height; c.height = bmp.width;
+    var g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180); g.drawImage(bmp, -bmp.width / 2, -bmp.height / 2); if (bmp.close) bmp.close();
+    return c.toDataURL('image/jpeg', 0.9).split(',')[1];
+  });
+}
 
 function decodeImage(src) {
   // src: File hoặc Blob. Giải mã thẳng thành bitmap, không qua <img src=...>
@@ -1102,6 +1125,9 @@ function docForm(o, done) {
     var t = types.filter(function (x) { return x.ma_loai === o.ma_loai; })[0];
     if (!t) { toast('Không tìm thấy loại giấy.', true); return; }
     var edit = o.doc || null, renew = o.renew || null, src = edit || {};
+    // các hạn của loại giấy, cộng hạn đã lưu trên hồ sơ mà loại giấy không còn liệt kê
+    var hans = (t.cac_han || []).map(function (n) { return { ten: n, ngay: '' }; });
+    (src.cac_han || []).forEach(function (h) { var x = hans.filter(function (y) { return y.ten === h.ten; })[0]; if (x) x.ngay = h.ngay; else hans.push({ ten: h.ten, ngay: h.ngay }); });
     var title = (edit ? 'Sửa ' : renew ? (t.co_thoi_han ? 'Gia hạn ' : 'Bản mới: ') : 'Thêm ') + t.ten_loai;
     var m = modal(title,
       '<div id="dfErr"></div><div class="small muted" style="margin:-4px 0 12px">' + (t.xuong ? 'Xuồng của tàu' : 'Tàu') + ' <b>' + esc(o.ten_tau) + '</b>' + (renew ? ' · Bản mới sẽ thay thế bản ' + (renew.so_hieu ? 'số ' + esc(renew.so_hieu) : 'hiện tại') + '. Bản cũ và file scan cũ vẫn được giữ, hiện bên dưới bản mới; trang công khai chỉ hiện bản mới.' : '') + '</div>' +
@@ -1110,7 +1136,9 @@ function docForm(o, done) {
       '<div class="fld"><label>Số hiệu giấy</label><input type="text" id="dSo" value="' + esc(src.so_hieu || '') + '" placeholder="VD: 123/ĐK"></div>' +
       '<div class="fld"><label>Cơ quan cấp</label><input type="text" id="dCq" value="' + esc(src.co_quan_cap || (renew && renew.co_quan_cap) || '') + '"></div>' +
       '<div class="fld"><label>Ngày cấp</label><input type="date" id="dCap" value="' + esc(src.ngay_cap || '') + '"></div>' +
-      (t.co_thoi_han ? '<div class="fld"><label>Ngày hết hạn *</label><input type="date" id="dHet" value="' + esc(src.ngay_het_han || '') + '" required>' + (t.thoi_han_thang ? '<div class="hint">Gợi ý theo thời hạn ' + esc(t.thoi_han_thang) + ' tháng khi nhập ngày cấp.</div>' : '') + '</div>' : '<div class="fld"><label>Ngày hết hạn</label><input type="text" disabled value="Vô thời hạn"></div>') +
+      (hans.length ? '<div class="full hanbox"><b>Các hạn ghi trên giấy</b><div class="hint">Nhập hạn nào có trên giấy. Mỗi hạn được nhắc riêng.</div><div class="hangrid">' +
+        hans.map(function (h, i) { return '<div class="fld"><label for="dH' + i + '">' + esc(h.ten) + '</label><input type="date" id="dH' + i + '" data-han="' + esc(h.ten) + '" value="' + esc(h.ngay) + '"></div>'; }).join('') + '</div></div>' : '') +
+      (t.co_thoi_han ? '<div class="fld"><label>' + (hans.length ? 'Hạn gần nhất *' : 'Ngày hết hạn *') + '</label><input type="date" id="dHet" value="' + esc(src.ngay_het_han || '') + '" required>' + (hans.length ? '<div class="hint">Tự tính khi bạn nhập các hạn ở trên.</div>' : t.thoi_han_thang ? '<div class="hint">Gợi ý theo thời hạn ' + esc(t.thoi_han_thang) + ' tháng khi nhập ngày cấp.</div>' : '') + '</div>' : '<div class="fld"><label>Ngày hết hạn</label><input type="text" disabled value="Vô thời hạn"></div>') +
       '<div class="fld full"><label>Ghi chú</label><textarea id="dNote">' + esc(src.ghi_chu || '') + '</textarea></div>' +
       '<label class="check full"><input type="checkbox" id="dPub"' + ((edit ? edit.cong_khai : renew ? renew.cong_khai : false) ? ' checked' : '') + '> Công khai trên trang xem không cần đăng nhập</label>' +
       '</form>',
@@ -1119,15 +1147,32 @@ function docForm(o, done) {
     // ── Tự đọc ngày cấp / ngày hết hạn / số hiệu từ file vừa thêm ──
     var ocrBox = $('#ocrBox', el), ocrRun = 0;
     ['#dCap', '#dHet', '#dSo'].forEach(function (s) { var x = $(s, el); if (x) x.addEventListener('input', function () { x.dataset.user = '1'; x.classList.remove('ocr-fill'); }); });
+    var hanIn = $$('[data-han]', el);
+    // có nhập hạn nào thì "Hạn gần nhất" tự tính và khóa lại
+    var syncHan = function () {
+      var ds = hanIn.map(function (x) { return x.value; }).filter(String).sort(), h = $('#dHet', el);
+      if (!hanIn.length || !h) return;
+      if (ds.length) { h.value = ds[0]; h.disabled = true; } else if (h.disabled) { h.disabled = false; h.value = ''; }
+    };
+    hanIn.forEach(function (x) { x.addEventListener('input', function () { x.dataset.user = '1'; x.classList.remove('ocr-fill'); syncHan(); }); });
+    syncHan();
     var canFill = function (x) { return x && !x.disabled && x.dataset.user !== '1' && (!x.value || x.dataset.ocr === '1' || x.dataset.auto === '1'); };
-    var needDates = function () { var h = $('#dHet', el); return t.co_thoi_han ? canFill(h) : canFill($('#dCap', el)); };
+    var needDates = function () { var h = $('#dHet', el); if (hanIn.some(canFill)) return true; return t.co_thoi_han ? canFill(h) : canFill($('#dCap', el)); };
     var ocrShow = function (cls, html) { ocrBox.className = 'ocr ' + cls; ocrBox.innerHTML = html; var b = $('[data-ocr]', ocrBox); if (b) b.onclick = function () { readDates(added.slice(), false); }; };
     var readable = function (f) { return /^(image\/(jpeg|png|webp|gif)|application\/pdf)$/.test(f.mime || ''); };
     var readOne = function (f) {
-      if (f.mime !== 'application/pdf') return call('readDates', { file: { name: f.name, mime: f.mime, data: f.data } });
+      if (f.mime !== 'application/pdf') {
+        var ask = function (data, mime) { return call('readDates', { cac_han: t.cac_han, file: { name: f.name, mime: mime, data: data } }); };
+        // ảnh chụp xoay ngang thì Google thường không đọc được: không thấy ngày nào thì xoay ảnh rồi đọc lại
+        return ask(f.data, f.mime).then(function (r) {
+          if (r.cac_ngay.length) return r;
+          var turn = function (deg) { return rotateImage(f, deg).then(function (d) { return ask(d, 'image/jpeg'); }); };
+          return turn(-90).then(function (a) { return a.cac_ngay.length ? a : turn(90); }).then(function (a) { return a.cac_ngay.length ? a : r; }, function () { return r; });
+        });
+      }
       // PDF có sẵn chữ: đọc ngay trên máy; PDF scan: gửi cho Google nhận dạng chữ.
       return pdfText(f.data).catch(function () { return ''; }).then(function (txt) {
-        var p = { text: txt };
+        var p = { text: txt, cac_han: t.cac_han };
         if (!/\d{1,4}\s*[\/\-\.]\s*\d{1,2}\s*[\/\-\.]\s*\d{2,4}|th[aá]ng/i.test(txt) && f.size <= 10 * 1024 * 1024) p.file = { name: f.name, mime: f.mime, data: f.data };
         return call('readDates', p);
       });
@@ -1138,9 +1183,9 @@ function docForm(o, done) {
       var run = ++ocrRun, best = null, i = 0;
       ocrShow('', '<div class="spin"></div><span class="msg">🔍 Đang tự đọc ngày trên giấy tờ…</span>');
       var next = function () {
-        if (i >= files.length || (best && (best.ngay_het_han || !t.co_thoi_han))) return Promise.resolve();
+        if (i >= files.length || (best && (best.ngay_het_han || !t.co_thoi_han) && (!hanIn.length || (best.cac_han || []).length))) return Promise.resolve();
         return readOne(files[i++]).then(function (r) {
-          if (!best || (!best.ngay_het_han && r.ngay_het_han) || (!best.ngay_cap && !best.ngay_het_han && r.ngay_cap)) best = Object.assign({}, best || {}, r);
+          if (!best || (!best.ngay_het_han && r.ngay_het_han) || (!(best.cac_han || []).length && (r.cac_han || []).length) || (!best.ngay_cap && !best.ngay_het_han && r.ngay_cap)) best = Object.assign({}, best || {}, r);
           else { ['ngay_cap', 'so_hieu'].forEach(function (k) { if (!best[k] && r[k]) best[k] = r[k]; }); }
         }).then(next);
       };
@@ -1152,6 +1197,8 @@ function docForm(o, done) {
           got.push(label + ': <b>' + esc(/^\d{4}-/.test(v) ? vn(v) : v) + '</b>');
         };
         best = best || {};
+        (best.cac_han || []).forEach(function (h) { var x = hanIn.filter(function (y) { return y.dataset.han === h.ten; })[0]; if (x) set('#' + x.id, h.ngay, h.ten); });
+        syncHan();
         set('#dHet', t.co_thoi_han ? best.ngay_het_han : '', 'Hết hạn');
         set('#dCap', best.ngay_cap, 'Ngày cấp');
         set('#dSo', best.so_hieu, 'Số hiệu');
@@ -1184,7 +1231,7 @@ function docForm(o, done) {
       var mb = $('.modal-b', el); if (mb && mb.scrollIntoView) $('#dfErr', el).scrollIntoView({ block: 'nearest' });
       var payload = {
         id: edit ? edit.id : '', ma_tau: o.ma_tau, ma_loai: t.ma_loai, thay_the_id: renew ? renew.id : '',
-        so_hieu: $('#dSo', el).value, co_quan_cap: $('#dCq', el).value, ngay_cap: $('#dCap', el).value, ngay_het_han: het ? het.value : '',
+        so_hieu: $('#dSo', el).value, co_quan_cap: $('#dCq', el).value, ngay_cap: $('#dCap', el).value, ngay_het_han: het ? het.value : '', cac_han: hanIn.map(function (x) { return { ten: x.dataset.han, ngay: x.value }; }),
         ghi_chu: $('#dNote', el).value, cong_khai: $('#dPub', el).checked,
         uploads: added.map(function (f) { return { name: f.name, mime: f.mime, data: f.data }; }),
         removeFileIds: files.removedIds()
@@ -1916,6 +1963,7 @@ function typeForm(t, order, done) {
     '<label class="check"><input type="checkbox" id="tB"' + (t.bat_buoc ? ' checked' : '') + '> Bắt buộc phải có</label>' +
     '<div class="fld"><label>Thời hạn thường gặp (tháng)</label><input type="number" min="1" id="tM" value="' + esc(t.thoi_han_thang || '') + '"><div class="hint">Dùng để gợi ý ngày hết hạn.</div></div>' +
     '<div class="fld"><label>Mốc nhắc riêng (ngày)</label><input type="text" id="tR" value="' + esc(t.moc_nhac || '') + '" placeholder="Để trống = dùng mặc định"><div class="hint">VD: 90,60,30,7</div></div>' +
+    (S.user.xuong >= 2 && (isNew || t.cac_han) ? '<div class="fld full"><label for="tCh">Các hạn ghi trên giấy</label><input type="text" id="tCh" value="' + esc((t.cac_han || []).join(', ')) + '" placeholder="Để trống nếu giấy chỉ có một ngày hết hạn"><div class="hint">Cách nhau bằng dấu phẩy, ghi đúng chữ trên giấy để tự đọc được. VD: Định kỳ, Hàng năm, Trên đà, Trung gian</div></div>' : '') +
     '<div class="fld"><label>Thứ tự hiển thị</label><input type="number" id="tO" value="' + esc(t.thu_tu) + '"></div>' +
     '<div class="fld"><label>Trạng thái</label><select id="tS"><option' + (t.trang_thai !== 'Ngừng' ? ' selected' : '') + '>Hoạt động</option><option' + (t.trang_thai === 'Ngừng' ? ' selected' : '') + '>Ngừng</option></select><div class="hint">Loại ngừng dùng không bị báo thiếu, hồ sơ cũ vẫn giữ.</div></div>' +
     '</form>', '<button class="btn" id="tC">Hủy</button><button class="btn pri" id="tSv">Lưu</button>');
@@ -1923,7 +1971,7 @@ function typeForm(t, order, done) {
   $('#tC', el).onclick = m.close;
   $('#tSv', el).onclick = function () {
     var b = this; b.disabled = true;
-    call('saveType', { ma_loai: isNew ? '' : t.ma_loai, ten_loai: $('#tN', el).value, co_thoi_han: $('#tH', el).checked, bat_buoc: $('#tB', el).checked, thoi_han_thang: $('#tM', el).value, moc_nhac: $('#tR', el).value, thu_tu: $('#tO', el).value, trang_thai: $('#tS', el).value, xuong: !!($('#tX', el) && $('#tX', el).value) })
+    call('saveType', { ma_loai: isNew ? '' : t.ma_loai, ten_loai: $('#tN', el).value, co_thoi_han: $('#tH', el).checked, bat_buoc: $('#tB', el).checked, thoi_han_thang: $('#tM', el).value, moc_nhac: $('#tR', el).value, thu_tu: $('#tO', el).value, trang_thai: $('#tS', el).value, xuong: !!($('#tX', el) && $('#tX', el).value), cac_han: $('#tCh', el) ? $('#tCh', el).value : undefined })
       .then(function (types) { S.types = types; m.close(); toast('Đã lưu loại giấy.'); done(); })
       .catch(function (e) { b.disabled = false; $('#tfErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
   };
@@ -1994,7 +2042,7 @@ function renderPublic() {
     var docs = d.docs.map(function (x) {
       return '<div class="card card-b"><div class="row"><h3>' + esc(x.ten_loai) + '</h3><div class="spacer"></div>' + chip(x.status, x.status === 'ok' ? (x.ngay_het_han ? 'Còn hạn' : 'Vô thời hạn') : x.status_label) + '</div>' +
         '<div class="meta muted small" style="display:flex;gap:16px;flex-wrap:wrap;margin-top:4px">' + (x.so_hieu ? '<span>Số: <b>' + esc(x.so_hieu) + '</b></span>' : '') + (x.co_quan_cap ? '<span>Cơ quan cấp: <b>' + esc(x.co_quan_cap) + '</b></span>' : '') +
-        '<span>Ngày cấp: <b>' + vn(x.ngay_cap) + '</b></span><span>Hết hạn: <b>' + (x.ngay_het_han ? vn(x.ngay_het_han) : 'Không thời hạn') + '</b></span></div>' +
+        '<span>Ngày cấp: <b>' + vn(x.ngay_cap) + '</b></span><span>' + ((x.cac_han || []).length ? 'Hạn gần nhất' : 'Hết hạn') + ': <b>' + (x.ngay_het_han ? vn(x.ngay_het_han) : 'Không thời hạn') + '</b></span></div>' + hansHtml(x) +
         '<div class="files">' + x.files.map(function (f, i) { return '<button class="fbtn" data-doc="' + esc(x.id) + '" data-file="' + esc(f.id) + '">' + (/pdf/.test(f.mime) ? '📄 Xem PDF' : '🖼️ Xem ảnh') + (x.files.length > 1 ? ' ' + (i + 1) : '') + '</button>'; }).join('') + '</div></div>';
     }).join('');
     $('#pub').innerHTML = '<div class="pub-ship"><div class="muted small">HỒ SƠ TÀU</div><h1>' + esc(d.ship.ten_tau) + '</h1><div class="muted">' + esc([d.ship.so_dang_ky ? 'Số đăng ký ' + d.ship.so_dang_ky : '', d.ship.loai_tau].filter(String).join(' · ')) + '</div><div class="small muted" style="margin-top:4px">Tình trạng tính đến ngày ' + vn(d.today) + '</div></div>' +
