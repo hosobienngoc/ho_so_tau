@@ -43,6 +43,18 @@ Khi thêm giấy tờ hoặc bấm "Gia hạn" / "+ Bản mới", chỉ cần ch
 - Ô bạn đã tự gõ sẽ không bị ghi đè. Nếu không đọc được, bấm "🔍 Thử lại" hoặc nhập tay.
 - Để dùng được, Apps Script phải có tệp `appsscript.json` mới (bật dịch vụ Drive API). Nếu báo "Chưa bật dịch vụ Drive API", hãy cập nhật cả `Code.gs` và `appsscript.json` theo phần dưới.
 
+## Giấy có nhiều hạn (đăng kiểm)
+
+Giấy đăng kiểm của tàu và xuồng theo dõi riêng bốn hạn kiểm tra: **Định kỳ, Hàng năm, Trên đà, Trung gian**.
+
+- Khi tải ảnh lên, hệ thống tự đọc các hạn này; hạn nào không có trên giấy thì để trống. Ảnh chụp xoay ngang được tự xoay để đọc lại. Luôn đối chiếu với giấy trước khi lưu.
+- **Hạn gần nhất** tự tính từ các hạn đã nhập và quyết định giấy còn hạn hay sắp hết hạn.
+- Lịch, email và Zalo báo từng hạn riêng, ghi rõ tên hạn. Các hạn trùng ngày được gộp một dòng.
+- Kiểm tra xong một hạn (VD hàng năm): bấm **Sửa** để nhập ngày mới, hoặc **Gia hạn** nếu được cấp giấy mới.
+- Đổi danh sách hạn hoặc thêm cho loại giấy khác: **Quản trị → Loại giấy tờ → Các hạn ghi trên giấy**.
+
+Giấy đăng kiểm đã lưu trước đây vẫn dùng một ngày hết hạn cho tới khi được bổ sung các hạn.
+
 ## Xuồng đi kèm tàu
 
 Mỗi tàu có một xuồng nhỏ chở khách. Trong trang của từng tàu, mục **Xuồng đi kèm** nằm dưới giấy tờ của tàu, có sẵn ba loại: **Đăng ký xuồng** (vô thời hạn), **Đăng kiểm xuồng** và **Bảo hiểm xuồng** (có thời hạn).

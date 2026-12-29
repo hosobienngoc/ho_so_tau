@@ -10,7 +10,7 @@
 var APP = {
   NAME: 'Hồ sơ tàu Biển Ngọc',
   TZ: 'Asia/Ho_Chi_Minh',
-  VERSION: '2.6.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
+  VERSION: '2.7.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
   DB_NAME: 'HoSoTau_DB',
   ROOT_FOLDER: 'HoSoTau - Bien Ngoc',
   BACKUP_FOLDER: 'SaoLuu',
@@ -24,8 +24,8 @@ var APP = {
 
 var SCHEMA = {
   Tau: ['ma_tau', 'ten_tau', 'so_dang_ky', 'loai_tau', 'trang_thai', 'nguoi_phu_trach', 'cong_khai', 'public_token', 'folder_id', 'ghi_chu', 'tao_luc', 'sua_luc', 'co_xuong', 'xuong_ten', 'xuong_so_dk', 'xuong_ghi_chu'],
-  LoaiGiayTo: ['ma_loai', 'ten_loai', 'co_thoi_han', 'thoi_han_thang', 'bat_buoc', 'moc_nhac', 'thu_tu', 'trang_thai', 'doi_tuong'],
-  HoSo: ['id', 'ma_tau', 'ma_loai', 'so_hieu', 'co_quan_cap', 'ngay_cap', 'ngay_het_han', 'files', 'cong_khai', 'hieu_luc', 'thay_the_boi', 'ghi_chu', 'tao_boi', 'tao_luc', 'sua_boi', 'sua_luc'],
+  LoaiGiayTo: ['ma_loai', 'ten_loai', 'co_thoi_han', 'thoi_han_thang', 'bat_buoc', 'moc_nhac', 'thu_tu', 'trang_thai', 'doi_tuong', 'cac_han'],
+  HoSo: ['id', 'ma_tau', 'ma_loai', 'so_hieu', 'co_quan_cap', 'ngay_cap', 'ngay_het_han', 'files', 'cong_khai', 'hieu_luc', 'thay_the_boi', 'ghi_chu', 'tao_boi', 'tao_luc', 'sua_boi', 'sua_luc', 'cac_han'],
   NguoiDung: ['username', 'ho_ten', 'email', 'sdt', 'vai_tro', 'tau', 'trang_thai', 'pw_hash', 'pw_salt', 'doi_mk', 'sai_lien_tiep', 'khoa_den', 'dang_nhap_cuoi', 'tao_luc', 'zalo_id', 'zalo_ten', 'hop_dong'],
   Phien: ['token_hash', 'username', 'het_han', 'tao_luc'],
   NhatKyNhac: ['key', 'ngay', 'ho_so_id', 'ma_tau', 'moc', 'kenh', 'nguoi_nhan'],
@@ -697,6 +697,29 @@ function mustEdit_(u, maTau) { if (!canEdit_(u, maTau)) fail_('Bạn không có 
  * TRẠNG THÁI HỒ SƠ
  * ============================================================ */
 
+/* ---------- Giấy có nhiều hạn (VD đăng kiểm: định kỳ, hàng năm, trên đà, trung gian) ----------
+ * LoaiGiayTo.cac_han: tên các hạn, cách nhau bằng dấu phẩy; trống = mặc định dưới đây; '-' = quản trị viên đã bỏ hết.
+ * HoSo.cac_han: JSON [{ten, ngay}]. HoSo.ngay_het_han luôn là hạn gần nhất, nên trạng thái và sắp xếp dùng chung với giấy một hạn. */
+var INSPECTION_HANS = 'Định kỳ, Hàng năm, Trên đà, Trung gian';
+var DEFAULT_HANS = { DANG_KIEM: INSPECTION_HANS, XUONG_DANG_KIEM: INSPECTION_HANS };
+
+function hanNames_(s) {
+  var out = [];
+  String(s || '').split(/[,;\n]+/).forEach(function (x) { x = x.replace(/\s+/g, ' ').trim().slice(0, 60); if (x && x !== '-' && out.indexOf(x) < 0) out.push(x); });
+  return out.slice(0, 12);
+}
+function typeHans_(t) { return bool_(t.co_thoi_han) ? hanNames_(t.cac_han || DEFAULT_HANS[t.ma_loai]) : []; }
+function docHans_(d) { return parseFiles_(d.cac_han).filter(function (h) { return h && h.ten && isYmd_(String(h.ngay)); }); }
+
+/** Các hạn cần theo dõi của một hồ sơ, gộp những hạn trùng ngày; giấy một hạn thì ten = ''. */
+function deadlines_(d) {
+  var hans = docHans_(d), by = {};
+  if (!hans.length) return d.ngay_het_han ? [{ ten: '', ngay: d.ngay_het_han }] : [];
+  hans.forEach(function (h) { (by[h.ngay] = by[h.ngay] || []).push(h.ten); });
+  return Object.keys(by).sort().map(function (ngay) { return { ten: by[ngay].join(', '), ngay: ngay }; });
+}
+function hanLabel_(tenLoai, h) { return tenLoai + (h.ten ? ' · ' + h.ten : ''); }
+
 /** Mọi loại giấy: các dòng trong bảng LoaiGiayTo, cộng loại giấy xuồng mặc định chưa được ghi vào bảng. */
 function allTypes_() {
   var rows = T_('LoaiGiayTo').all();
@@ -750,12 +773,16 @@ function isLive_(d) { return d.hieu_luc === CURRENT && !!latestIds_()[d.id]; }
 
 function parseFiles_(s) { try { var a = JSON.parse(s || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 
+function hansOut_(d, today, threshold) {
+  return docHans_(d).map(function (h) { var st = docStatus_({ ngay_het_han: h.ngay }, today, threshold); return { ten: h.ten, ngay: h.ngay, status: st.code, status_label: st.label }; });
+}
+
 function docOut_(d, types, today, threshold, user) {
   var t = types[d.ma_loai] || {};
   var st = docStatus_(d, today, threshold);
   return {
     id: d.id, ma_tau: d.ma_tau, ma_loai: d.ma_loai, ten_loai: t.ten_loai || d.ma_loai, co_thoi_han: bool_(t.co_thoi_han),
-    so_hieu: d.so_hieu, co_quan_cap: d.co_quan_cap, ngay_cap: d.ngay_cap, ngay_het_han: d.ngay_het_han,
+    so_hieu: d.so_hieu, co_quan_cap: d.co_quan_cap, ngay_cap: d.ngay_cap, ngay_het_han: d.ngay_het_han, cac_han: hansOut_(d, today, threshold),
     files: parseFiles_(d.files), cong_khai: bool_(d.cong_khai), hieu_luc: d.hieu_luc, ghi_chu: d.ghi_chu,
     tao_boi: d.tao_boi, tao_luc: d.tao_luc, sua_boi: d.sua_boi, sua_luc: d.sua_luc,
     status: st.code, status_label: st.label, days: st.days,
@@ -818,9 +845,13 @@ function hDashboard_(u) {
   var counts = { ships: ships.length, expired: 0, soon: 0, missing: missing.length, ok_ships: 0 };
   items.forEach(function (d) { counts[d.status]++; });
   sums.forEach(function (x) { if (x.overall === 'ok') counts.ok_ships++; });
-  var calendar = T_('HoSo').filter(function (d) { return isLive_(d) && d.ngay_het_han && shipNames[d.ma_tau] !== undefined; })
-    .map(function (d) { var st = docStatus_(d, today, threshold); return { d: d.ngay_het_han, ma_tau: d.ma_tau, ma_loai: d.ma_loai, ten_tau: shipNames[d.ma_tau], ten_loai: (types[d.ma_loai] || {}).ten_loai || d.ma_loai, so_hieu: d.so_hieu, status: st.code }; })
-    .sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
+  var calendar = [];
+  T_('HoSo').filter(function (d) { return isLive_(d) && d.ngay_het_han && shipNames[d.ma_tau] !== undefined; }).forEach(function (d) {
+    deadlines_(d).forEach(function (h) {
+      calendar.push({ d: h.ngay, ma_tau: d.ma_tau, ma_loai: d.ma_loai, ten_tau: shipNames[d.ma_tau], ten_loai: hanLabel_((types[d.ma_loai] || {}).ten_loai || d.ma_loai, h), so_hieu: d.so_hieu, status: docStatus_({ ngay_het_han: h.ngay }, today, threshold).code });
+    });
+  });
+  calendar.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
   var contracts = null;
   if (contractRight_(u)) {
     var cTypes = contractTypesMap_();
@@ -869,7 +900,7 @@ function hGetShip_(u, p) {
 
 function hListTypes_() {
   return allTypes_().sort(function (a, b) { return typeOrder_(a) - typeOrder_(b); }).map(function (t) {
-    return { ma_loai: t.ma_loai, ten_loai: t.ten_loai, co_thoi_han: bool_(t.co_thoi_han), thoi_han_thang: t.thoi_han_thang, bat_buoc: bool_(t.bat_buoc), moc_nhac: t.moc_nhac, thu_tu: int_(t.thu_tu, 99), trang_thai: t.trang_thai || ACTIVE, xuong: isBoatType_(t) };
+    return { ma_loai: t.ma_loai, ten_loai: t.ten_loai, co_thoi_han: bool_(t.co_thoi_han), thoi_han_thang: t.thoi_han_thang, bat_buoc: bool_(t.bat_buoc), moc_nhac: t.moc_nhac, thu_tu: int_(t.thu_tu, 99), trang_thai: t.trang_thai || ACTIVE, xuong: isBoatType_(t), cac_han: typeHans_(t) };
   });
 }
 
@@ -958,6 +989,19 @@ function hSaveDoc_(u, p) {
   var so = str_(p.so_hieu), cq = str_(p.co_quan_cap), cap = str_(p.ngay_cap), het = str_(p.ngay_het_han), note = str_(p.ghi_chu);
   if (cap && !isYmd_(cap)) fail_('Ngày cấp không hợp lệ.');
   if (het && !isYmd_(het)) fail_('Ngày hết hạn không hợp lệ.');
+  // Nhiều hạn: ngày hết hạn là hạn gần nhất. Giao diện cũ không gửi cac_han: giữ các hạn đang có, trừ khi ngày hết hạn bị sửa.
+  var hans = !isNew && p.cac_han === undefined && het === doc.ngay_het_han ? docHans_(doc) : [];
+  if (Array.isArray(p.cac_han) && bool_(type.co_thoi_han)) {
+    p.cac_han.slice(0, 20).forEach(function (h) {
+      var ten = hanNames_(h && h.ten)[0], ngay = str_(h && h.ngay);
+      if (!ten || !ngay) return;
+      if (!isYmd_(ngay)) fail_('Hạn "' + ten + '" không hợp lệ.');
+      if (cap && ngay < cap) fail_('Hạn "' + ten + '" phải sau ngày cấp.');
+      hans.push({ ten: ten, ngay: ngay });
+    });
+    if (hans.length) het = hans.map(function (h) { return h.ngay; }).sort()[0];
+  }
+  var hansJson = hans.length ? JSON.stringify(hans) : '';
   if (bool_(type.co_thoi_han) && !het) fail_('Loại giấy "' + type.ten_loai + '" cần có ngày hết hạn.');
   if (!bool_(type.co_thoi_han)) het = '';
   if (cap && het && het < cap) fail_('Ngày hết hạn phải sau ngày cấp.');
@@ -978,7 +1022,7 @@ function hSaveDoc_(u, p) {
         var head = docsT.by('id', replaced.thay_the_boi);
         for (var hop = 0; head && head.hieu_luc === REPLACED && head.thay_the_boi && hop < 50; hop++) head = docsT.by('id', head.thay_the_boi);
         if (head && head.hieu_luc === CURRENT && head.ma_tau === maTau && head.ma_loai === maLoai &&
-            head.tao_boi === u.username && head.so_hieu === so && head.ngay_cap === cap && head.ngay_het_han === het) {
+            head.tao_boi === u.username && head.so_hieu === so && head.ngay_cap === cap && head.ngay_het_han === het && (head.cac_han || '') === hansJson) {
           // Cùng người, cùng nội dung: đây là lần gửi lại của bản đã lưu, trả về bản đó, không tạo bản trùng.
           return docOut_(head, types, today_(), int_(config_().nguong_sap_het_han, 30), u);
         }
@@ -987,7 +1031,7 @@ function hSaveDoc_(u, p) {
       }
     }
     if (!uploads.length && !p.allowNoFile) fail_('Hãy đính kèm ít nhất một ảnh hoặc file PDF.');
-    doc = { id: shortId_('HS'), ma_tau: maTau, ma_loai: maLoai, so_hieu: so, co_quan_cap: cq, ngay_cap: cap, ngay_het_han: het, files: '[]', cong_khai: p.cong_khai ? 'TRUE' : 'FALSE', hieu_luc: CURRENT, thay_the_boi: '', ghi_chu: note, tao_boi: u.username, tao_luc: now, sua_boi: u.username, sua_luc: now };
+    doc = { id: shortId_('HS'), ma_tau: maTau, ma_loai: maLoai, so_hieu: so, co_quan_cap: cq, ngay_cap: cap, ngay_het_han: het, files: '[]', cong_khai: p.cong_khai ? 'TRUE' : 'FALSE', hieu_luc: CURRENT, thay_the_boi: '', ghi_chu: note, tao_boi: u.username, tao_luc: now, sua_boi: u.username, sua_luc: now, cac_han: hansJson };
     var saved = saveUploads_(ship, type, doc, uploads);
     doc.files = JSON.stringify(saved);
     // Các bản hiện hành cùng loại của tàu này: bản mới nhất giữ hiện hành, các bản khác chuyển thành lịch sử (không xóa file).
@@ -1009,7 +1053,7 @@ function hSaveDoc_(u, p) {
     var files = parseFiles_(doc.files);
     var removed = files.filter(function (f) { return removeIds.indexOf(f.id) >= 0; });
     files = files.filter(function (f) { return removeIds.indexOf(f.id) < 0; });
-    doc.so_hieu = so; doc.co_quan_cap = cq; doc.ngay_cap = cap; doc.ngay_het_han = het; doc.ghi_chu = note;
+    doc.so_hieu = so; doc.co_quan_cap = cq; doc.ngay_cap = cap; doc.ngay_het_han = het; doc.cac_han = hansJson; doc.ghi_chu = note;
     doc.cong_khai = p.cong_khai ? 'TRUE' : 'FALSE';
     doc.files = JSON.stringify(files);
     var added = saveUploads_(ship, type, doc, uploads);
@@ -1084,6 +1128,11 @@ function hReadDates_(u, p) {
     found = parseDocDates_(text, today_());
   }
   found = found || parseDocDates_('', today_());
+  found.cac_han = readHans_(text, hanNames_((p.cac_han || []).join(',')));
+  if (found.cac_han.length) {
+    found.ngay_het_han = found.cac_han.map(function (h) { return h.ngay; }).sort()[0];
+    if (found.ngay_cap > found.ngay_het_han || found.cac_han.some(function (h) { return h.ngay === found.ngay_cap; })) found.ngay_cap = '';
+  }
   found.source = source;
   found.preview = text.replace(/\s+/g, ' ').trim().slice(0, 400);
   return found;
@@ -1160,14 +1209,39 @@ function findDates_(f) {
   return dates;
 }
 
+/** Sửa lỗi nhận dạng thường gặp: chữ O/o, l/I giữa các chữ số (chỉ trong cụm trông giống ngày/số). */
+function fixDigits_(f) {
+  return f.replace(/[\do]*\d[\do]*(?:[\/\.\-][\do]{1,4})+|\d+[o][\do]*/g, function (t) { return t.replace(/o/g, '0'); })
+    .replace(/(\d)[il|](?=\d)/g, '$11');
+}
+
+/** Đọc các hạn có tên (VD "Hàng năm: 11/09/2027"). Google có thể trả bảng theo dòng hoặc theo cột,
+ * nên ghép một dãy tên liền nhau với dãy ngày liền sau nó theo thứ tự; dãy thiếu ngày thì bỏ, không đoán. */
+function readHans_(raw, names) {
+  if (!names.length) return [];
+  var f = fixDigits_(foldVi_(String(raw || '').normalize('NFC')));
+  var at = f.search(/thoi\s+han\s+kiem\s+tra/);
+  if (at >= 0) f = f.slice(at);
+  var marks = findDates_(f).map(function (d) { return { idx: d.idx, len: d.len, ngay: d.ymd }; });
+  names.forEach(function (ten) {
+    var re = new RegExp('(^|[^a-z])(' + kwRegex_(ten) + ')(?![a-z])', 'g'), m;
+    while ((m = re.exec(f))) marks.push({ idx: m.index + m[1].length, len: m[2].length, ten: ten });
+  });
+  marks.sort(function (a, b) { return a.idx - b.idx; });
+  var got = {}, i = 0;
+  while (i < marks.length) {
+    var ls = [], ds = [], end = 0;
+    while (i < marks.length && marks[i].ten) { ls.push(marks[i]); end = marks[i].idx + marks[i].len; i++; }
+    while (i < marks.length && marks[i].ngay) { if (ls.length && ds.length < ls.length && marks[i].idx - end <= 60) { ds.push(marks[i]); end = marks[i].idx + marks[i].len; } i++; }
+    if (ls.length && ds.length === ls.length) ls.forEach(function (l, k) { if (!got[l.ten]) got[l.ten] = ds[k].ngay; });
+  }
+  return names.filter(function (n) { return got[n]; }).map(function (n) { return { ten: n, ngay: got[n] }; });
+}
+
 /** Tìm các ngày trong chữ, đoán ngày cấp, ngày hết hạn và số hiệu. */
 function parseDocDates_(raw, today) {
-  var text = String(raw || '').replace(/\r/g, '');
-  var f = foldVi_(text);
-  // sửa lỗi nhận dạng thường gặp: chữ O/o, l/I giữa các chữ số
-  // (chỉ trong cụm trông giống ngày/số: chữ số, o, l, i, |, / . -)
-  f = f.replace(/[\do]*\d[\do]*(?:[\/\.\-][\do]{1,4})+|\d+[o][\do]*/g, function (t) { return t.replace(/o/g, '0'); })
-       .replace(/(\d)[il|](?=\d)/g, '$11');
+  var text = String(raw || '').normalize('NFC').replace(/\r/g, '');
+  var f = fixDigits_(foldVi_(text));
   var dates = findDates_(f), m;
 
   var near = function (dt, kws, win) {
@@ -1437,6 +1511,7 @@ function hSaveType_(u, p) {
   rec.thoi_han_thang = p.co_thoi_han ? String(int_(p.thoi_han_thang, '') === '' ? '' : int_(p.thoi_han_thang, 0)) : '';
   rec.bat_buoc = p.bat_buoc ? 'TRUE' : 'FALSE'; rec.moc_nhac = moc.join(','); rec.thu_tu = String(int_(p.thu_tu, types.all().length + 1));
   rec.trang_thai = p.trang_thai === STOPPED ? STOPPED : ACTIVE;
+  if (p.cac_han !== undefined) rec.cac_han = hanNames_(p.cac_han).join(', ') || '-';
   if (rec._row) types.update(rec); else types.insert(rec);
   logAction_(u, existing ? 'sua_loai_giay' : 'them_loai_giay', ma, ten);
   return hListTypes_();
@@ -1517,7 +1592,7 @@ function hPublicShip_(_, p) {
   var docs = T_('HoSo').filter(function (d) { return d.ma_tau === s.ma_tau && isLive_(d) && d.cong_khai === 'TRUE'; })
     .map(function (d) {
       var o = docOut_(d, types, today, threshold, null);
-      return { id: o.id, ten_loai: o.ten_loai, so_hieu: o.so_hieu, co_quan_cap: o.co_quan_cap, ngay_cap: o.ngay_cap, ngay_het_han: o.ngay_het_han, status: o.status, status_label: o.status_label, files: o.files.map(function (f) { return { id: f.id, name: f.name, mime: f.mime }; }), thu_tu: typeOrder_(types[d.ma_loai] || {}) };
+      return { id: o.id, ten_loai: o.ten_loai, so_hieu: o.so_hieu, co_quan_cap: o.co_quan_cap, ngay_cap: o.ngay_cap, ngay_het_han: o.ngay_het_han, cac_han: o.cac_han, status: o.status, status_label: o.status_label, files: o.files.map(function (f) { return { id: f.id, name: f.name, mime: f.mime }; }), thu_tu: typeOrder_(types[d.ma_loai] || {}) };
     }).sort(function (a, b) { return a.thu_tu - b.thu_tu; });
   return { ship: { ten_tau: s.ten_tau, ma_tau: s.ma_tau, so_dang_ky: s.so_dang_ky, loai_tau: s.loai_tau }, docs: docs, today: today, name: config_().ten_he_thong };
 }
@@ -2055,16 +2130,22 @@ function buildReminders_() {
     var key = null, label = '';
     if (days <= 0) {
       var k = Math.floor(-days / every);
-      key = d.id + '|HH' + k; label = days === 0 ? 'Hết hạn hôm nay' : 'Đã hết hạn ' + (-days) + ' ngày';
+      key = (d.ma_nhac || d.id) + '|HH' + k; label = days === 0 ? 'Hết hạn hôm nay' : 'Đã hết hạn ' + (-days) + ' ngày';
     } else {
       var hit = moc.filter(function (m) { return days <= m; })[0];
       if (hit === undefined) return;
-      key = d.id + '|M' + hit; label = 'Còn ' + days + ' ngày (mốc ' + hit + ' ngày)';
+      key = (d.ma_nhac || d.id) + '|M' + hit; label = 'Còn ' + days + ' ngày (mốc ' + hit + ' ngày)';
     }
     items.push({ key: key, doc: d, ship: ship, type: t, days: days, label: label, hop_dong: !!isContract });
   };
   T_('HoSo').all().forEach(function (d) {
-    if (isLive_(d) && d.ngay_het_han && ships[d.ma_tau]) consider(d, types[d.ma_loai] || { ten_loai: d.ma_loai }, ships[d.ma_tau]);
+    if (!isLive_(d) || !d.ngay_het_han || !ships[d.ma_tau]) return;
+    var t = types[d.ma_loai] || { ten_loai: d.ma_loai };
+    deadlines_(d).forEach(function (h) {
+      if (!h.ten) return consider(d, t, ships[d.ma_tau]);
+      // mỗi hạn nhắc riêng; mã nhắc có ngày để sau khi kiểm tra và sửa ngày mới thì kỳ sau vẫn nhắc
+      consider({ id: d.id, ma_nhac: d.id + '@' + h.ngay, ma_tau: d.ma_tau, so_hieu: d.so_hieu, ngay_het_han: h.ngay }, { ten_loai: hanLabel_(t.ten_loai, h), moc_nhac: t.moc_nhac }, ships[d.ma_tau]);
+    });
   });
   // Hợp đồng đi chung bản nhắc: cột "tàu" là đối tác, người phụ trách hợp đồng nhận tin
   var cTypes = contractTypesMap_();
