@@ -43,6 +43,17 @@ Khi thêm giấy tờ hoặc bấm "Gia hạn" / "+ Bản mới", chỉ cần ch
 - Ô bạn đã tự gõ sẽ không bị ghi đè. Nếu không đọc được, bấm "🔍 Thử lại" hoặc nhập tay.
 - Để dùng được, Apps Script phải có tệp `appsscript.json` mới (bật dịch vụ Drive API). Nếu báo "Chưa bật dịch vụ Drive API", hãy cập nhật cả `Code.gs` và `appsscript.json` theo phần dưới.
 
+## Xuồng đi kèm tàu
+
+Mỗi tàu có một xuồng nhỏ chở khách. Trong trang của từng tàu, mục **Xuồng đi kèm** nằm dưới giấy tờ của tàu, có sẵn ba loại: **Đăng ký xuồng** (vô thời hạn), **Đăng kiểm xuồng** và **Bảo hiểm xuồng** (có thời hạn).
+
+- Thêm, gia hạn, xem file, giữ bản cũ và bật công khai giống hệt giấy tờ của tàu. Quyền xem, sửa theo quyền của tàu đó.
+- **Báo hạn** cùng cách với giấy tờ tàu: Tổng quan, lịch hết hạn, email và Zalo. Giấy bắt buộc chưa có thì báo thiếu.
+- **Sửa thông tin xuồng** (quản trị viên): tên hoặc số hiệu, số đăng ký, ghi chú. Tàu không có xuồng thì bỏ chọn "Tàu có xuồng chở khách đi kèm": giấy tờ xuồng đã lưu vẫn được giữ nhưng không hiện, không báo thiếu và không nhắc hạn.
+- Thêm loại giấy khác cho xuồng, đổi mốc nhắc: **Quản trị → Loại giấy tờ**, ô **Giấy của** chọn "Xuồng đi kèm".
+
+File nằm trong thư mục Drive của tàu, thư mục con `Xuong`.
+
 ## Hợp đồng công ty
 
 Mục **Hợp đồng** trên thanh menu quản lý hợp đồng với các đối tác, tách khỏi hồ sơ tàu.
