@@ -25,6 +25,7 @@ function createEnv(opts = {}) {
       getId() { return this.id; }, getName() { return this.name; },
       getUrl() { return 'https://drive.google.com/drive/folders/' + this.id; },
       createFolder(n) { return mkFolder(n, this.id); },
+      moveTo(folder) { this.parent = folder.getId(); return this; },
       getFoldersByName(n) { const list = Object.values(folders).filter((x) => x.parent === this.id && x.name === n && !x.trashed); return iter(list); },
       getFiles() { return iter(Object.values(files).filter((x) => x.parent === this.id && !x.trashed)); },
       createFile(blob) { return mkFile(blob.getName(), blob.getContentType(), blob.getBytes(), this.id); }

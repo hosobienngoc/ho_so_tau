@@ -49,7 +49,9 @@ Mỗi tàu có một xuồng nhỏ chở khách. Trong trang của từng tàu, 
 
 - Thêm, gia hạn, xem file, giữ bản cũ và bật công khai giống hệt giấy tờ của tàu. Quyền xem, sửa theo quyền của tàu đó.
 - **Báo hạn** cùng cách với giấy tờ tàu: Tổng quan, lịch hết hạn, email và Zalo. Giấy bắt buộc chưa có thì báo thiếu.
-- **Sửa thông tin xuồng** (quản trị viên): tên hoặc số hiệu, số đăng ký, ghi chú. Tàu không có xuồng thì bỏ chọn "Tàu có xuồng chở khách đi kèm": giấy tờ xuồng đã lưu vẫn được giữ nhưng không hiện, không báo thiếu và không nhắc hạn.
+- **Sửa thông tin xuồng** (quản trị viên): tên hoặc số hiệu, số đăng ký, ghi chú.
+- **Chuyển sang tàu khác** (quản trị viên): xuồng đi cùng toàn bộ giấy tờ, kể cả bản cũ và file trên Drive. Tàu nhận đang có xuồng thì hai xuồng đổi chỗ cho nhau. Tàu không còn xuồng thì không bị báo thiếu giấy xuồng; bấm **+ Thêm xuồng** khi có xuồng mới.
+- Tàu không có xuồng: trong **Sửa thông tin tàu**, bỏ chọn "Tàu có xuồng chở khách đi kèm"; giấy tờ xuồng đã lưu vẫn được giữ nhưng không hiện, không báo thiếu và không nhắc hạn.
 - Thêm loại giấy khác cho xuồng, đổi mốc nhắc: **Quản trị → Loại giấy tờ**, ô **Giấy của** chọn "Xuồng đi kèm".
 
 File nằm trong thư mục Drive của tàu, thư mục con `Xuong`.

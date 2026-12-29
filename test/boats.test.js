@@ -107,3 +107,45 @@ test('quyền: biên tập viên chỉ sửa xuồng của tàu được giao, n
   assert.ok(env.ok(vi, 'getFile', { fileId: saved.files[0].id }).data);
   assert.equal(env.api(ed, 'saveShip', { ma_tau: 'A', ten_tau: 'x', co_xuong: false }).code, 'FORBIDDEN');
 });
+
+test('chuyển xuồng: đi cùng mọi giấy tờ và file, tàu cũ hết xuồng, bấm lại không chuyển ngược', () => {
+  const { env, admin } = fleet();
+  const old = env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'XUONG_BAO_HIEM', so_hieu: 'X1', ngay_cap: addDays(-300), ngay_het_han: addDays(5), uploads: up() });
+  const cur = env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'XUONG_BAO_HIEM', so_hieu: 'X2', ngay_cap: addDays(-1), ngay_het_han: addDays(10), thay_the_id: old.id, uploads: up() });
+  const tau = env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'BAO_HIEM', so_hieu: 'TAU', ngay_het_han: addDays(200), uploads: up() });
+  env.ok(admin, 'saveShip', { ma_tau: 'A', ten_tau: 'Tàu A', co_xuong: true, xuong_ten: 'Xuồng 1', xuong_so_dk: 'QN1' });
+  const t = env.ok(admin, 'boatTargets', { ma_tau: 'A' });
+  assert.deepEqual([t.from.so_giay, t.from.so_ban_cu, t.ships.map((x) => [x.ma_tau, x.trong])], [1, 1, [['B', true]]]);
+  const req = { tu_tau: 'A', den_tau: 'B', dau_vet_tu: t.from.dau_vet, dau_vet_den: t.ships[0].dau_vet };
+  assert.deepEqual(env.ok(admin, 'moveBoat', req), { doi_cho: false, loi_drive: false });
+  assert.equal(env.api(admin, 'moveBoat', req).code, 'CHANGED');
+
+  const a = env.ok(admin, 'getShip', { ma_tau: 'A' }), b = env.ok(admin, 'getShip', { ma_tau: 'B' });
+  assert.equal(a.ship.co_xuong, false);
+  assert.equal(a.groups.find((g) => g.ma_loai === 'BAO_HIEM').current[0].id, tau.id, 'giấy của tàu ở lại');
+  assert.deepEqual([b.ship.xuong_ten, b.ship.xuong_so_dk], ['Xuồng 1', 'QN1']);
+  const g = b.groups.find((x) => x.ma_loai === 'XUONG_BAO_HIEM');
+  assert.deepEqual([g.current[0].id, g.history[0].id], [cur.id, old.id]);
+  assert.deepEqual(env.ok(admin, 'dashboard').items.map((x) => [x.ma_tau, x.ten_loai]), [['B', 'Bảo hiểm xuồng']]);
+  // file trên Drive theo xuồng sang thư mục tàu B; bản cũ vào _LuuTru của tàu B
+  const shipOf = (id) => { let f = env.files[id], path = []; while (f) { path.unshift(f.name); f = env.folders[f.parent]; } return path.join('/'); };
+  assert.match(shipOf(cur.files[0].id), /\/B_Tàu B\/Xuong\//);
+  assert.match(shipOf(old.files[0].id), /\/B_Tàu B\/_LuuTru\//);
+  assert.ok(env.ok(admin, 'getFile', { fileId: old.files[0].id }).data);
+  assert.ok(rows(env, 'NhatKy').some((r) => r[2] === 'chuyen_xuong'));
+});
+
+test('chuyển xuồng sang tàu đang có xuồng thì đổi chỗ, không mất giấy; chỉ quản trị viên; xuồng trống không chuyển', () => {
+  const { env, admin } = fleet();
+  const mk = (ma, so) => env.ok(admin, 'saveDoc', { ma_tau: ma, ma_loai: 'XUONG_DANG_KIEM', so_hieu: so, ngay_het_han: addDays(90), uploads: up() });
+  const move = (tok, from) => { const t = env.ok(admin, 'boatTargets', { ma_tau: from }); return env.api(tok, 'moveBoat', { tu_tau: from, den_tau: t.ships[0].ma_tau, dau_vet_tu: t.from.dau_vet, dau_vet_den: t.ships[0].dau_vet }); };
+  assert.match(move(admin, 'A').error, /chưa có thông tin/);
+  mk('A', 'KA'); mk('B', 'KB');
+  assert.equal(move(admin, 'A').data.doi_cho, true);
+  const so = (ma) => boatGroups(env, admin, ma).find((g) => g.ma_loai === 'XUONG_DANG_KIEM').current.map((x) => x.so_hieu);
+  assert.deepEqual([so('A'), so('B')], [['KB'], ['KA']]);
+  env.ok(admin, 'saveUser', { isNew: true, username: 'bientap', vai_tro: 'editor', tau: '*', password: '1234', mustChange: false });
+  const ed = env.ok(null, 'login', { username: 'bientap', password: '1234' }).token;
+  assert.equal(move(ed, 'A').code, 'FORBIDDEN');
+  assert.equal(env.api(ed, 'boatTargets', { ma_tau: 'A' }).code, 'FORBIDDEN');
+});

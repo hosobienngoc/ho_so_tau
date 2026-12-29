@@ -39,9 +39,11 @@ test('xuồng trong trang tàu: sửa thông tin, thêm giấy, lọc, báo hạ
   assert.deepEqual((await names(p, '#boatGroups')).sort(), ['Bảo hiểm xuồng', 'Đăng kiểm xuồng', 'Đăng ký xuồng'].sort());
 
   await p.click('#editBoat');
+  assert.equal(await p.textContent('.modal h2, .modal h3'), 'Sửa thông tin xuồng');
+  assert.equal(await p.locator('#sTen').count(), 0, 'không lẫn thông tin tàu');
   await p.fill('#sXten', 'Xuồng Biển Ngọc 01'); await p.fill('#sXdk', 'QN-X001'); await p.fill('#sXnote', 'Sức chở 12 khách');
   await shot(p, 'xuong-sua-thong-tin', false);
-  await p.click('#sS');
+  await p.click('#xS');
   await p.waitForFunction(() => /QN-X001/.test((document.querySelector('#boatBar') || {}).textContent || ''));
 
   await p.click('#boatGroups [data-add=XUONG_BAO_HIEM]');
@@ -68,9 +70,30 @@ test('xuồng trong trang tàu: sửa thông tin, thêm giấy, lọc, báo hạ
   const m = await open(devices['iPhone 13']);
   assert.ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'không tràn ngang');
   await shot(m, 'xuong-dien-thoai');
-  await m.click('#editBoat'); await m.uncheck('#sX');
-  assert.equal(await m.isVisible('#sXten'), false);
+  await m.click('#editShip'); await m.uncheck('#sX');
   await m.click('#sS'); await m.waitForFunction(() => !document.querySelector('.modal') && document.querySelector('#groups'));
   await m.waitForFunction(() => !document.querySelector('#boatGroups'));
+  await m.click('#editBoat'); await m.click('#xS'); await m.waitForSelector('#boatGroups .card'); // thêm lại xuồng, giấy cũ vẫn còn
+  assert.match(await m.textContent('#boatBar'), /QN-X001/);
+  assert.match(await m.textContent('#boatGroups'), /BHX-01/);
+
+  // chuyển sang tàu chưa có xuồng, rồi đổi chỗ với tàu đang có xuồng
+  tok = env.ok(null, 'login', { username: 'admin', password: '2468' }).token;
+  env.ok(tok, 'saveShip', { isNew: true, ma_tau: 'BN-02', ten_tau: 'Biển Ngọc 02' });
+  env.ok(tok, 'saveShip', { isNew: true, ma_tau: 'BN-03', ten_tau: 'Biển Ngọc 03', co_xuong: true, xuong_ten: 'Xuồng 03' });
+  await p.click('.nav button[data-v=ships]'); await p.click('[data-ship=BN-01]');
+  await p.click('#moveBoat'); await p.selectOption('#mbTo', { label: 'Biển Ngọc 02' });
+  assert.match(await p.textContent('#mbInfo'), /Xuồng Biển Ngọc 01 \(2 giấy\).*Biển Ngọc 02/);
+  await p.click('#mbS');
+  await p.waitForFunction(() => /Biển Ngọc 02/.test((document.querySelector('.ship-head h1') || {}).textContent || ''));
+  assert.match(await p.textContent('#boatBar'), /QN-X001/); assert.match(await p.textContent('#boatGroups'), /BHX-01/);
+  await shot(p, 'xuong-sau-khi-chuyen');
+  await p.click('#moveBoat'); await p.selectOption('#mbTo', { label: 'Biển Ngọc 03 · đang có Xuồng 03' });
+  assert.equal(await p.textContent('#mbS'), 'Đổi chỗ hai xuồng');
+  await shot(p, 'xuong-chuyen-tau', false);
+  await p.click('#mbS');
+  await p.waitForFunction(() => /Biển Ngọc 03/.test((document.querySelector('.ship-head h1') || {}).textContent || ''));
+  assert.match(await p.textContent('#boatGroups'), /BHX-01/);
+  assert.equal(env.ok(tok, 'getShip', { ma_tau: 'BN-02' }).ship.xuong_ten, 'Xuồng 03');
   assert.deepEqual(errors, []);
 });
