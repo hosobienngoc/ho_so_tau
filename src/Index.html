@@ -66,6 +66,8 @@ h3{font-size:15px;margin:0}
 .sortbar h2{margin:0;font-size:18px}
 .sortbar .fltbtn{background:var(--brand-l);border-color:var(--brand-l);color:var(--brand)}
 .boatbar{margin-top:30px;padding-top:20px;border-top:1px solid var(--line)}
+.boat-acts{gap:8px}
+.mbinfo p{margin:12px 0 0}
 .boat-t{min-width:0;flex:1 1 200px;overflow-wrap:anywhere}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
 .seg button{border:0;background:none;padding:7px 14px;color:var(--ink2);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
@@ -445,7 +447,7 @@ function rawCall(action, payload) {
   });
 }
 /* Thao tác chỉ đọc: nếu mạng chập chờn hoặc Google tạm báo bận thì tự thử lại, không lo ghi trùng. */
-var READ_ONLY = { me: 1, dashboard: 1, listShips: 1, getShip: 1, getFile: 1, listTypes: 1, listUsers: 1, getConfig: 1, getLog: 1, previewReminders: 1, publicShip: 1, publicFile: 1, getAsset: 1, readDates: 1, listContracts: 1, getContract: 1, getContractFile: 1, searchContracts: 1, readContract: 1, readContractFields: 1, listContractTypes: 1 };
+var READ_ONLY = { me: 1, dashboard: 1, listShips: 1, getShip: 1, getFile: 1, listTypes: 1, listUsers: 1, getConfig: 1, getLog: 1, previewReminders: 1, publicShip: 1, publicFile: 1, getAsset: 1, readDates: 1, listContracts: 1, getContract: 1, getContractFile: 1, searchContracts: 1, readContract: 1, readContractFields: 1, listContractTypes: 1, boatTargets: 1 };
 function callRetry(action, payload, left) {
   return rawCall(action, payload).catch(function (e) {
     if (!BOOT.apiUrl || !READ_ONLY[action] || left <= 0 || navigator.onLine === false) throw e;
@@ -803,7 +805,7 @@ function drawShip(d) {
       (d.can_edit ? (g.current.length ? '<button class="btn sm" data-renew="' + esc(g.current[0].id) + '" title="Bản mới thay bản hiện tại; bản hiện tại được giữ lại bên dưới">+ Bản mới</button>' : '<button class="btn sm" data-add="' + esc(g.ma_loai) + '">+ Thêm</button>') : '') + '</div>' +
       (docs || '<div class="empty">Chưa có giấy tờ này.</div>') + hist + '</div>';
   }).join(''); };
-  main.innerHTML = head + '<div class="sortbar" id="sortBar"></div><div class="groups" id="groups"></div>' + (s.co_xuong ? boatHeadHtml(s, isAdmin) + '<div class="groups" id="boatGroups"></div>' : '');
+  main.innerHTML = head + '<div class="sortbar" id="sortBar"></div><div class="groups" id="groups"></div>' + (s.co_xuong ? boatHeadHtml(s, isAdmin) + '<div class="groups" id="boatGroups"></div>' : s.co_xuong === false && isAdmin ? boatHeadHtml(s, isAdmin) : '');
   if ($('#pubWrap') && window.matchMedia && matchMedia('(max-width:820px)').matches) $('#pubWrap').removeAttribute('open');
 
   $('#back').onclick = function () { go('ships'); };
@@ -820,7 +822,8 @@ function drawShip(d) {
     });
   };
   if ($('#editShip')) $('#editShip').onclick = function () { shipForm(s, function () { viewShip(s.ma_tau); }); };
-  if ($('#editBoat')) $('#editBoat').onclick = function () { shipForm(s, function () { viewShip(s.ma_tau); }, true); };
+  if ($('#editBoat')) $('#editBoat').onclick = function () { boatForm(s, function () { viewShip(s.ma_tau); }); };
+  if ($('#moveBoat')) $('#moveBoat').onclick = function () { moveBoatForm(s); };
   var reload = function () { viewShip(s.ma_tau); };
   bindDocs(main, d, reload);
   var drawGroups = function () {
@@ -852,8 +855,8 @@ function drawShip(d) {
 // Đầu mục "Xuồng đi kèm" trong trang tàu; giấy tờ xuồng hiện ngay bên dưới, cùng kiểu với giấy tờ tàu
 function boatHeadHtml(s, isAdmin) {
   var info = [s.xuong_ten ? '<b>' + esc(s.xuong_ten) + '</b>' : '', s.xuong_so_dk ? 'Số đăng ký ' + esc(s.xuong_so_dk) : '', s.xuong_ghi_chu ? esc(s.xuong_ghi_chu) : ''].filter(String).join(' · ');
-  return '<div class="sortbar boatbar" id="boatBar"><div class="boat-t"><h2>Xuồng đi kèm</h2><div class="small muted">' + (info || 'Chưa nhập tên, số đăng ký xuồng') + '</div></div>' +
-    (isAdmin ? '<span class="spacer"></span><button type="button" class="btn sm" id="editBoat">Sửa thông tin xuồng</button>' : '') + '</div>';
+  return '<div class="sortbar boatbar" id="boatBar"><div class="boat-t"><h2>Xuồng đi kèm</h2><div class="small muted">' + (!s.co_xuong ? 'Tàu này hiện không có xuồng' : info || 'Chưa nhập tên, số đăng ký xuồng') + '</div></div>' +
+    (isAdmin ? '<div class="row boat-acts"><button type="button" class="btn sm" id="editBoat">' + (s.co_xuong ? 'Sửa thông tin xuồng' : '+ Thêm xuồng') + '</button>' + (s.co_xuong && S.user.xuong >= 2 ? '<button type="button" class="btn sm" id="moveBoat">Chuyển sang tàu khác</button>' : '') + '</div>' : '') + '</div>';
 }
 
 // Nhóm của một loại giấy: expired / soon / ok / missing (bắt buộc mà chưa có) / none (không bắt buộc, chưa có) / nolimit (vô thời hạn)
@@ -1360,7 +1363,58 @@ function userOptions(sel) {
   });
 }
 
-function shipForm(s, done, atBoat) {
+// Sửa riêng thông tin xuồng; thông tin tàu gửi kèm nguyên trạng
+function boatForm(s, done) {
+  var m = modal((s.co_xuong ? 'Sửa thông tin xuồng' : 'Thêm xuồng'),
+    '<div id="xfErr"></div><div class="small muted" style="margin:-4px 0 12px">Xuồng đi kèm tàu <b>' + esc(s.ten_tau) + '</b></div><form class="form" id="xfF">' +
+    '<div class="fld"><label for="sXten">Tên / số hiệu xuồng</label><input type="text" id="sXten" value="' + esc(s.xuong_ten || '') + '"></div>' +
+    '<div class="fld"><label for="sXdk">Số đăng ký xuồng</label><input type="text" id="sXdk" value="' + esc(s.xuong_so_dk || '') + '"></div>' +
+    '<div class="fld full"><label for="sXnote">Ghi chú</label><textarea id="sXnote" placeholder="VD: Sức chở 12 khách">' + esc(s.xuong_ghi_chu || '') + '</textarea></div>' +
+    '</form>', '<button class="btn" id="xC">Hủy</button><button class="btn pri" id="xS">Lưu</button>');
+  var el = m.el;
+  $('#xfF', el).onsubmit = function (e) { e.preventDefault(); $('#xS', el).click(); };
+  $('#xC', el).onclick = m.close;
+  $('#xS', el).onclick = function () {
+    var b = this; b.disabled = true;
+    call('saveShip', { ma_tau: s.ma_tau, ten_tau: s.ten_tau, so_dang_ky: s.so_dang_ky, loai_tau: s.loai_tau, nguoi_phu_trach: s.nguoi_phu_trach, trang_thai: s.trang_thai, ghi_chu: s.ghi_chu, cong_khai: s.cong_khai,
+      co_xuong: true, xuong_ten: $('#sXten', el).value, xuong_so_dk: $('#sXdk', el).value, xuong_ghi_chu: $('#sXnote', el).value })
+      .then(function () { m.close(); toast('Đã lưu thông tin xuồng.'); done(); })
+      .catch(function (e) { b.disabled = false; $('#xfErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
+  };
+}
+
+function boatLabel(x) { return (x.xuong_ten || 'xuồng chưa đặt tên') + ' (' + x.so_giay + ' giấy' + (x.so_ban_cu ? ', ' + x.so_ban_cu + ' bản cũ' : '') + ')'; }
+function moveBoatForm(s) {
+  call('boatTargets', { ma_tau: s.ma_tau }).then(function (r) {
+    if (r.from.trong) { toast('Xuồng này chưa có thông tin hay giấy tờ để chuyển.', true); return; }
+    if (!r.ships.length) { toast('Chưa có tàu nào khác đang hoạt động.', true); return; }
+    var m = modal('Chuyển xuồng sang tàu khác',
+      '<div id="mbErr"></div><div class="fld"><label for="mbTo">Chuyển từ tàu ' + esc(s.ten_tau) + ' sang</label><select id="mbTo"><option value="">— Chọn tàu nhận —</option>' +
+      r.ships.map(function (x, i) { return '<option value="' + i + '">' + esc(x.ten_tau + (x.co_xuong && !x.trong ? ' · đang có ' + (x.xuong_ten || 'xuồng') : '')) + '</option>'; }).join('') + '</select></div>' +
+      '<div id="mbInfo" class="mbinfo"></div>', '<button class="btn" id="mbC">Hủy</button><button class="btn pri" id="mbS" disabled>Chuyển xuồng</button>');
+    var el = m.el, to = null, btn = $('#mbS', el);
+    $('#mbC', el).onclick = m.close;
+    $('#mbTo', el).onchange = function () {
+      to = this.value === '' ? null : r.ships[+this.value]; btn.disabled = !to;
+      var swap = to && to.co_xuong && !to.trong;
+      btn.textContent = swap ? 'Đổi chỗ hai xuồng' : 'Chuyển xuồng';
+      $('#mbInfo', el).innerHTML = !to ? '' : '<p><b>' + esc(boatLabel(r.from)) + '</b> sẽ chuyển sang <b>' + esc(to.ten_tau) + '</b>, gồm thông tin xuồng và toàn bộ giấy tờ.</p>' +
+        (swap ? '<p>Tàu này đang có xuồng, nên <b>' + esc(boatLabel(to)) + '</b> sẽ chuyển ngược về <b>' + esc(s.ten_tau) + '</b>.</p>'
+          : '<p>Sau khi chuyển, ' + esc(s.ten_tau) + ' được ghi là không có xuồng và không bị báo thiếu giấy xuồng.</p>');
+    };
+    btn.onclick = function () {
+      btn.disabled = true; $('#mbC', el).disabled = true; $('#mbTo', el).disabled = true; el.dataset.busy = '1'; var lb = btn.textContent; btn.textContent = 'Đang chuyển…';
+      call('moveBoat', { tu_tau: s.ma_tau, den_tau: to.ma_tau, dau_vet_tu: r.from.dau_vet, dau_vet_den: to.dau_vet }).then(function (x) {
+        delete el.dataset.busy; m.close(); toast((x.doi_cho ? 'Đã đổi chỗ hai xuồng.' : 'Đã chuyển xuồng sang ' + to.ten_tau + '.') + (x.loi_drive ? ' Chưa dời được thư mục trên Drive; giấy tờ vẫn mở bình thường.' : '')); go('ship', to.ma_tau);
+      }).catch(function (e) {
+        delete el.dataset.busy; btn.disabled = false; $('#mbC', el).disabled = false; $('#mbTo', el).disabled = false; btn.textContent = lb;
+        $('#mbErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>';
+      });
+    };
+  }).catch(function (e) { toast(errMsg(e), true); });
+}
+
+function shipForm(s, done) {
   var isNew = !s; s = s || { trang_thai: 'Hoạt động' };
   userOptions(s.nguoi_phu_trach).then(function (opts) {
     var m = modal(isNew ? 'Thêm tàu' : 'Sửa thông tin tàu',
@@ -1375,22 +1429,19 @@ function shipForm(s, done, atBoat) {
       '<label class="check full"><input type="checkbox" id="sPub"' + (s.cong_khai ? ' checked' : '') + '> Bật trang công khai cho tàu này (link + mã QR)</label>' +
       // máy chủ bản cũ chưa lưu được thông tin xuồng thì không hiện
       (S.user.xuong ? '<label class="check full"><input type="checkbox" id="sX"' + (s.co_xuong === false ? '' : ' checked') + '> Tàu có xuồng chở khách đi kèm</label>' +
-      '<div class="fld" data-x><label for="sXten">Tên / số hiệu xuồng</label><input type="text" id="sXten" value="' + esc(s.xuong_ten || '') + '"></div>' +
-      '<div class="fld" data-x><label for="sXdk">Số đăng ký xuồng</label><input type="text" id="sXdk" value="' + esc(s.xuong_so_dk || '') + '"></div>' +
-      '<div class="fld full" data-x><label for="sXnote">Ghi chú về xuồng</label><input type="text" id="sXnote" value="' + esc(s.xuong_ghi_chu || '') + '"></div>' +
       '<div class="hint full" id="sXoff">Giấy tờ xuồng đã lưu vẫn được giữ, nhưng không hiện, không báo thiếu và không nhắc hạn.</div>' : '') +
       '</form>', '<button class="btn" id="sC">Hủy</button><button class="btn pri" id="sS">Lưu</button>');
     var el = m.el;
     var hasX = $('#sX', el);
     if (hasX) {
-      hasX.onchange = function () { $$('[data-x]', el).forEach(function (f) { f.style.display = hasX.checked ? '' : 'none'; }); $('#sXoff', el).style.display = hasX.checked ? 'none' : ''; };
+      hasX.onchange = function () { $('#sXoff', el).style.display = hasX.checked ? 'none' : ''; };
       hasX.onchange();
-      if (atBoat) { $('#sXten', el).scrollIntoView({ block: 'center' }); $('#sXten', el).focus(); }
     }
     $('#sC', el).onclick = m.close;
     $('#sS', el).onclick = function () {
       var b = this; b.disabled = true;
-      var x = hasX ? { co_xuong: hasX.checked, xuong_ten: $('#sXten', el).value, xuong_so_dk: $('#sXdk', el).value, xuong_ghi_chu: $('#sXnote', el).value } : {};
+      // chỉ gửi phần xuồng khi đổi lựa chọn, để không ghi đè thông tin xuồng đang có
+      var x = hasX && hasX.checked !== (s.co_xuong !== false) ? { co_xuong: hasX.checked, xuong_ten: s.xuong_ten, xuong_so_dk: s.xuong_so_dk, xuong_ghi_chu: s.xuong_ghi_chu } : {};
       call('saveShip', Object.assign(x, { isNew: isNew, ma_tau: isNew ? $('#sMa', el).value : s.ma_tau, ten_tau: $('#sTen', el).value, so_dang_ky: $('#sDk', el).value, loai_tau: $('#sLoai', el).value, nguoi_phu_trach: $('#sPt', el).value, trang_thai: $('#sSt', el).value, ghi_chu: $('#sNote', el).value, cong_khai: $('#sPub', el).checked }))
         .then(function (r) { m.close(); toast('Đã lưu tàu.'); done(r); })
         .catch(function (e) { b.disabled = false; $('#sfErr', el).innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });

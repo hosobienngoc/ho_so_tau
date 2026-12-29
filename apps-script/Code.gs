@@ -10,7 +10,7 @@
 var APP = {
   NAME: 'Hồ sơ tàu Biển Ngọc',
   TZ: 'Asia/Ho_Chi_Minh',
-  VERSION: '2.5.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
+  VERSION: '2.6.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
   DB_NAME: 'HoSoTau_DB',
   ROOT_FOLDER: 'HoSoTau - Bien Ngoc',
   BACKUP_FOLDER: 'SaoLuu',
@@ -561,6 +561,8 @@ var HANDLERS = {
   // quản trị
   saveShip: { admin: true, write: true, fn: hSaveShip_ },
   importShips: { admin: true, write: true, fn: hImportShips_ },
+  boatTargets: { admin: true, fn: hBoatTargets_ },
+  moveBoat: { admin: true, write: true, fn: hMoveBoat_ },
   regenPublicToken: { admin: true, write: true, fn: hRegenPublicToken_ },
   listUsers: { admin: true, fn: hListUsers_ },
   saveUser: { admin: true, write: true, fn: hSaveUser_ },
@@ -601,7 +603,7 @@ function hGetAsset_(_, p) {
  * ============================================================ */
 
 function publicUser_(u) {
-  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, phien_ban: APP.VERSION, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '', hop_dong: contractRight_(u), xuong: true };
+  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, phien_ban: APP.VERSION, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '', hop_dong: contractRight_(u), xuong: 2 }; // xuong 2: chuyển được xuồng sang tàu khác
 }
 
 function hLogin_(_, p) {
@@ -883,6 +885,8 @@ function childFolder_(parent, name) {
   var it = parent.getFoldersByName(name);
   return it.hasNext() ? it.next() : parent.createFolder(name);
 }
+
+function subFolder_(parent, name) { var it = parent.getFoldersByName(name); return it.hasNext() ? it.next() : null; }
 
 function shipFolder_(ship) {
   if (ship.folder_id) { try { return DriveApp.getFolderById(ship.folder_id); } catch (e) { /* tạo lại */ } }
@@ -1281,6 +1285,67 @@ function hImportShips_(u, p) {
     shipFolder_(s);
   });
   logAction_(u, 'nhap_tau', '', 'Thêm ' + res.created + ', cập nhật ' + res.updated + ', lỗi ' + res.errors.length);
+  return res;
+}
+
+/* ---------- Chuyển xuồng sang tàu khác ----------
+ * Xuồng đi cùng toàn bộ giấy tờ (cả bản cũ). Tàu nhận đang có xuồng thì hai xuồng đổi chỗ, không giấy nào bị ghi đè. */
+var BOAT_INFO = ['xuong_ten', 'xuong_so_dk', 'xuong_ghi_chu'];
+
+function boatDocs_(maTau) {
+  var types = typesMap_();
+  return T_('HoSo').filter(function (d) { return d.ma_tau === maTau && isBoatType_(types[d.ma_loai]); });
+}
+
+/** dau_vet đổi khi thông tin hoặc giấy tờ xuồng đổi: bấm lại sau khi đã chuyển xong sẽ không chuyển ngược. */
+function boatState_(ship) {
+  var docs = boatDocs_(ship.ma_tau), kept = docs.filter(function (d) { return d.hieu_luc !== DELETED; });
+  var info = BOAT_INFO.map(function (k) { return ship[k] || ''; });
+  return {
+    ma_tau: ship.ma_tau, ten_tau: ship.ten_tau, co_xuong: hasBoat_(ship), xuong_ten: info[0], xuong_so_dk: info[1],
+    so_giay: kept.filter(function (d) { return d.hieu_luc === CURRENT; }).length, so_ban_cu: kept.filter(function (d) { return d.hieu_luc === REPLACED; }).length,
+    trong: !kept.length && !info.join(''),
+    dau_vet: sha256_(JSON.stringify([ship.ma_tau, hasBoat_(ship), info, docs.map(function (d) { return d.id + d.hieu_luc; }).sort()])).slice(0, 24)
+  };
+}
+
+function hBoatTargets_(u, p) {
+  var from = T_('Tau').by('ma_tau', String(p.ma_tau || ''));
+  if (!from) fail_('Không tìm thấy tàu.', 'NOT_FOUND');
+  return {
+    from: boatState_(from),
+    ships: T_('Tau').filter(function (s) { return s.ma_tau !== from.ma_tau && s.trang_thai !== STOPPED; }).map(boatState_)
+      .sort(function (a, b) { return a.ten_tau.localeCompare(b.ten_tau, 'vi'); })
+  };
+}
+
+function hMoveBoat_(u, p) {
+  var ships = T_('Tau'), docsT = T_('HoSo');
+  var a = ships.by('ma_tau', String(p.tu_tau || '')), b = ships.by('ma_tau', String(p.den_tau || ''));
+  if (!a || !b) fail_('Không tìm thấy tàu.', 'NOT_FOUND');
+  if (a === b) fail_('Hãy chọn một tàu khác.');
+  if (b.trang_thai === STOPPED) fail_('Tàu nhận xuồng đang ngừng hoạt động.');
+  var sa = boatState_(a), sb = boatState_(b);
+  if (sa.dau_vet !== p.dau_vet_tu || sb.dau_vet !== p.dau_vet_den) fail_('Thông tin xuồng vừa thay đổi hoặc xuồng đã được chuyển. Hãy mở lại trang tàu để kiểm tra.', 'CHANGED');
+  if (!sa.co_xuong || sa.trong) fail_('Tàu này chưa có thông tin hay giấy tờ xuồng để chuyển.');
+  var swap = sb.co_xuong && !sb.trong, now = nowIso_();
+  var da = boatDocs_(a.ma_tau), db = boatDocs_(b.ma_tau);
+  var give = function (docs, ship) { docs.forEach(function (d) { d.ma_tau = ship.ma_tau; d.sua_boi = u.username; d.sua_luc = now; docsT.update(d); }); };
+  give(da, b); give(db, a);
+  BOAT_INFO.forEach(function (k) { var v = a[k]; a[k] = b[k]; b[k] = v; });
+  a.co_xuong = swap ? 'TRUE' : 'FALSE'; b.co_xuong = 'TRUE'; a.sua_luc = b.sua_luc = now;
+  ships.update(a); ships.update(b);
+  CTX.latest = null;
+  logAction_(u, 'chuyen_xuong', a.ma_tau + ' → ' + b.ma_tau, (sa.xuong_ten || 'Xuồng') + ': ' + a.ten_tau + ' → ' + b.ten_tau + ' (' + sa.so_giay + ' giấy, ' + sa.so_ban_cu + ' bản cũ)' + (swap ? '; đổi chỗ với ' + (sb.xuong_ten || 'xuồng') + ' của ' + b.ten_tau : ''));
+  // Dời file trên Drive sau cùng: hệ thống mở file theo mã, nên lỗi ở bước này không làm mất giấy tờ.
+  var res = { doi_cho: swap, loi_drive: false };
+  try {
+    var fa = shipFolder_(a), fb = shipFolder_(b), xa = subFolder_(fa, APP.BOAT_FOLDER), xb = subFolder_(fb, APP.BOAT_FOLDER);
+    if (xa) xa.moveTo(fb);
+    if (xb) xb.moveTo(fa);
+    var old = function (docs) { var ids = []; docs.forEach(function (d) { if (d.hieu_luc !== CURRENT) parseFiles_(d.files).forEach(function (f) { ids.push(f.id); }); }); return ids; };
+    moveToArchive_(b, old(da)); moveToArchive_(a, old(db));
+  } catch (e) { console.error('moveBoat drive', e); res.loi_drive = true; }
   return res;
 }
 
