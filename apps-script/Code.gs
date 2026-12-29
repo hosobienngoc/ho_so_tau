@@ -10,11 +10,12 @@
 var APP = {
   NAME: 'Hồ sơ tàu Biển Ngọc',
   TZ: 'Asia/Ho_Chi_Minh',
-  VERSION: '2.4.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
+  VERSION: '2.5.0', // tăng mỗi lần cập nhật; phải trùng "version" trong package.json
   DB_NAME: 'HoSoTau_DB',
   ROOT_FOLDER: 'HoSoTau - Bien Ngoc',
   BACKUP_FOLDER: 'SaoLuu',
   ARCHIVE_FOLDER: '_LuuTru',
+  BOAT_FOLDER: 'Xuong',
   MAX_FILE_BYTES: 15 * 1024 * 1024,
   PW_ITER: 100,
   MAX_FAILS: 5,
@@ -22,8 +23,8 @@ var APP = {
 };
 
 var SCHEMA = {
-  Tau: ['ma_tau', 'ten_tau', 'so_dang_ky', 'loai_tau', 'trang_thai', 'nguoi_phu_trach', 'cong_khai', 'public_token', 'folder_id', 'ghi_chu', 'tao_luc', 'sua_luc'],
-  LoaiGiayTo: ['ma_loai', 'ten_loai', 'co_thoi_han', 'thoi_han_thang', 'bat_buoc', 'moc_nhac', 'thu_tu', 'trang_thai'],
+  Tau: ['ma_tau', 'ten_tau', 'so_dang_ky', 'loai_tau', 'trang_thai', 'nguoi_phu_trach', 'cong_khai', 'public_token', 'folder_id', 'ghi_chu', 'tao_luc', 'sua_luc', 'co_xuong', 'xuong_ten', 'xuong_so_dk', 'xuong_ghi_chu'],
+  LoaiGiayTo: ['ma_loai', 'ten_loai', 'co_thoi_han', 'thoi_han_thang', 'bat_buoc', 'moc_nhac', 'thu_tu', 'trang_thai', 'doi_tuong'],
   HoSo: ['id', 'ma_tau', 'ma_loai', 'so_hieu', 'co_quan_cap', 'ngay_cap', 'ngay_het_han', 'files', 'cong_khai', 'hieu_luc', 'thay_the_boi', 'ghi_chu', 'tao_boi', 'tao_luc', 'sua_boi', 'sua_luc'],
   NguoiDung: ['username', 'ho_ten', 'email', 'sdt', 'vai_tro', 'tau', 'trang_thai', 'pw_hash', 'pw_salt', 'doi_mk', 'sai_lien_tiep', 'khoa_den', 'dang_nhap_cuoi', 'tao_luc', 'zalo_id', 'zalo_ten', 'hop_dong'],
   Phien: ['token_hash', 'username', 'het_han', 'tao_luc'],
@@ -61,6 +62,16 @@ var DEFAULT_TYPES = [
   ['DANG_KIEM', 'Đăng kiểm', 'TRUE', '12', 'TRUE', '', '2', 'Hoạt động'],
   ['VSATTP', 'Vệ sinh an toàn thực phẩm', 'TRUE', '36', 'TRUE', '', '3', 'Hoạt động'],
   ['BAO_HIEM', 'Bảo hiểm', 'TRUE', '12', 'TRUE', '', '4', 'Hoạt động']
+];
+
+/* Giấy tờ của xuồng chở khách đi kèm tàu (mỗi tàu một xuồng). Hồ sơ vẫn lưu theo mã tàu trong bảng HoSo,
+ * phân biệt bằng loại giấy có doi_tuong = 'xuong'. Các loại dưới đây có sẵn mà không cần chạy lại setup();
+ * chỉ ghi vào bảng LoaiGiayTo khi quản trị viên sửa. */
+var BOAT = 'xuong';
+var DEFAULT_BOAT_TYPES = [
+  ['XUONG_DANG_KY', 'Đăng ký xuồng', 'FALSE', '', 'TRUE', '', '1', 'Hoạt động', BOAT],
+  ['XUONG_DANG_KIEM', 'Đăng kiểm xuồng', 'TRUE', '12', 'TRUE', '', '2', 'Hoạt động', BOAT],
+  ['XUONG_BAO_HIEM', 'Bảo hiểm xuồng', 'TRUE', '12', 'TRUE', '', '3', 'Hoạt động', BOAT]
 ];
 
 // Loại hợp đồng ban đầu; tên loại và các mục cần đọc do quản trị viên tự sửa trong Quản trị → Loại hợp đồng
@@ -590,7 +601,7 @@ function hGetAsset_(_, p) {
  * ============================================================ */
 
 function publicUser_(u) {
-  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, phien_ban: APP.VERSION, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '', hop_dong: contractRight_(u) };
+  return { username: u.username, ho_ten: u.ho_ten, email: u.email, sdt: u.sdt, vai_tro: u.vai_tro, vai_tro_ten: ROLES[u.vai_tro] || u.vai_tro, tau: u.tau, trang_thai: u.trang_thai, doi_mk: u.doi_mk === 'TRUE', dang_nhap_cuoi: u.dang_nhap_cuoi, phien_ban: APP.VERSION, zalo: !!u.zalo_id, zalo_ten: u.zalo_ten || '', hop_dong: contractRight_(u), xuong: true };
 }
 
 function hLogin_(_, p) {
@@ -684,11 +695,27 @@ function mustEdit_(u, maTau) { if (!canEdit_(u, maTau)) fail_('Bạn không có 
  * TRẠNG THÁI HỒ SƠ
  * ============================================================ */
 
+/** Mọi loại giấy: các dòng trong bảng LoaiGiayTo, cộng loại giấy xuồng mặc định chưa được ghi vào bảng. */
+function allTypes_() {
+  var rows = T_('LoaiGiayTo').all();
+  return rows.concat(DEFAULT_BOAT_TYPES.filter(function (d) { return !rows.some(function (t) { return t.ma_loai === d[0]; }); })
+    .map(function (d) { var o = {}; SCHEMA.LoaiGiayTo.forEach(function (h, i) { o[h] = d[i]; }); return o; }));
+}
+
+/** Tên trong map luôn cho biết giấy là của xuồng, để dùng thẳng ở tổng quan, email, Zalo, trang công khai. */
 function typesMap_() {
   var m = {};
-  T_('LoaiGiayTo').all().forEach(function (t) { m[t.ma_loai] = t; });
+  allTypes_().forEach(function (t) {
+    var c = {}; Object.keys(t).forEach(function (k) { c[k] = t[k]; });
+    if (isBoatType_(c) && !/xuồng/i.test(c.ten_loai.normalize('NFC'))) c.ten_loai += ' (xuồng)';
+    m[t.ma_loai] = c;
+  });
   return m;
 }
+
+function isBoatType_(t) { return !!t && t.doi_tuong === BOAT; }
+function hasBoat_(ship) { return ship.co_xuong !== 'FALSE'; } // để trống = có xuồng
+function typeOrder_(t) { return (isBoatType_(t) ? 1000 : 0) + int_(t.thu_tu, 99); } // giấy của tàu trước, của xuồng sau
 
 function docStatus_(doc, today, threshold) {
   if (!doc.ngay_het_han) return { code: 'ok', label: 'Vô thời hạn', days: null };
@@ -704,9 +731,11 @@ function docStatus_(doc, today, threshold) {
 function docRank_(d) { return (d.ngay_cap || String(d.tao_luc || '').slice(0, 10)) + '|' + (d.tao_luc || ''); }
 function latestIds_() {
   if (CTX.latest) return CTX.latest;
-  var best = {};
+  var best = {}, types = typesMap_(), noBoat = {};
+  T_('Tau').all().forEach(function (s) { if (!hasBoat_(s)) noBoat[s.ma_tau] = true; });
   T_('HoSo').all().forEach(function (d) {
     if (d.hieu_luc !== CURRENT) return;
+    if (noBoat[d.ma_tau] && isBoatType_(types[d.ma_loai])) return; // tàu không còn xuồng: giữ hồ sơ nhưng không tính, không nhắc
     var k = d.ma_tau + '|' + d.ma_loai;
     if (!best[k] || docRank_(d) > docRank_(best[k])) best[k] = d;
   });
@@ -746,6 +775,7 @@ function shipSummaries_(ships) {
     var sum = { expired: 0, soon: 0, ok: 0, missing: 0, total: list.length, missing_types: [] };
     list.forEach(function (d) { sum[docStatus_(d, today, threshold).code]++; });
     required.forEach(function (k) {
+      if (isBoatType_(types[k]) && !hasBoat_(s)) return;
       if (!list.some(function (d) { return d.ma_loai === k; })) { sum.missing++; sum.missing_types.push(types[k].ten_loai); }
     });
     var overall = sum.expired ? 'expired' : sum.missing ? 'missing' : sum.soon ? 'soon' : 'ok';
@@ -754,7 +784,8 @@ function shipSummaries_(ships) {
 }
 
 function shipOut_(s, user) {
-  var o = { ma_tau: s.ma_tau, ten_tau: s.ten_tau, so_dang_ky: s.so_dang_ky, loai_tau: s.loai_tau, trang_thai: s.trang_thai, nguoi_phu_trach: s.nguoi_phu_trach, cong_khai: bool_(s.cong_khai), ghi_chu: s.ghi_chu };
+  var o = { ma_tau: s.ma_tau, ten_tau: s.ten_tau, so_dang_ky: s.so_dang_ky, loai_tau: s.loai_tau, trang_thai: s.trang_thai, nguoi_phu_trach: s.nguoi_phu_trach, cong_khai: bool_(s.cong_khai), ghi_chu: s.ghi_chu,
+    co_xuong: hasBoat_(s), xuong_ten: s.xuong_ten || '', xuong_so_dk: s.xuong_so_dk || '', xuong_ghi_chu: s.xuong_ghi_chu || '' };
   if (user && (user.vai_tro === 'admin' || canEdit_(user, s.ma_tau))) o.public_token = s.cong_khai === 'TRUE' ? s.public_token : '';
   if (user && user.vai_tro === 'admin') { o.folder_url = s.folder_id ? 'https://drive.google.com/drive/folders/' + s.folder_id : ''; o.public_token = s.public_token; }
   return o;
@@ -815,8 +846,9 @@ function hGetShip_(u, p) {
   var docs = T_('HoSo').filter(function (d) { return d.ma_tau === s.ma_tau && d.hieu_luc !== DELETED; })
     .map(function (d) { return docOut_(d, types, today, threshold, u); });
   var groups = Object.keys(types).map(function (k) { return types[k]; })
+    .filter(function (t) { return hasBoat_(s) || !isBoatType_(t); })
     .filter(function (t) { return t.trang_thai !== STOPPED || docs.some(function (d) { return d.ma_loai === t.ma_loai; }); })
-    .sort(function (a, b) { return int_(a.thu_tu, 99) - int_(b.thu_tu, 99); })
+    .sort(function (a, b) { return typeOrder_(a) - typeOrder_(b); })
     .map(function (t) {
       var mine = docs.filter(function (d) { return d.ma_loai === t.ma_loai; });
       var live = latestIds_();
@@ -825,7 +857,7 @@ function hGetShip_(u, p) {
       var hist = mine.filter(function (d) { return d.hieu_luc === REPLACED || (d.hieu_luc === CURRENT && !live[d.id]); }).sort(byRank);
       var st = cur.length === 0 ? (bool_(t.bat_buoc) && t.trang_thai !== STOPPED ? 'missing' : 'none') :
         cur.some(function (d) { return d.status === 'expired'; }) ? 'expired' : cur.some(function (d) { return d.status === 'soon'; }) ? 'soon' : 'ok';
-      return { ma_loai: t.ma_loai, ten_loai: t.ten_loai, co_thoi_han: bool_(t.co_thoi_han), bat_buoc: bool_(t.bat_buoc), thoi_han_thang: t.thoi_han_thang, status: st, current: cur, history: hist };
+      return { ma_loai: t.ma_loai, ten_loai: t.ten_loai, xuong: isBoatType_(t), co_thoi_han: bool_(t.co_thoi_han), bat_buoc: bool_(t.bat_buoc), thoi_han_thang: t.thoi_han_thang, status: st, current: cur, history: hist };
     });
   var sum = shipSummaries_([s])[0];
   var out = shipOut_(s, u);
@@ -834,9 +866,9 @@ function hGetShip_(u, p) {
 }
 
 function hListTypes_() {
-  return T_('LoaiGiayTo').all().map(function (t) {
-    return { ma_loai: t.ma_loai, ten_loai: t.ten_loai, co_thoi_han: bool_(t.co_thoi_han), thoi_han_thang: t.thoi_han_thang, bat_buoc: bool_(t.bat_buoc), moc_nhac: t.moc_nhac, thu_tu: int_(t.thu_tu, 99), trang_thai: t.trang_thai || ACTIVE };
-  }).sort(function (a, b) { return a.thu_tu - b.thu_tu; });
+  return allTypes_().sort(function (a, b) { return typeOrder_(a) - typeOrder_(b); }).map(function (t) {
+    return { ma_loai: t.ma_loai, ten_loai: t.ten_loai, co_thoi_han: bool_(t.co_thoi_han), thoi_han_thang: t.thoi_han_thang, bat_buoc: bool_(t.bat_buoc), moc_nhac: t.moc_nhac, thu_tu: int_(t.thu_tu, 99), trang_thai: t.trang_thai || ACTIVE, xuong: isBoatType_(t) };
+  });
 }
 
 /* ---------- Drive ---------- */
@@ -860,7 +892,7 @@ function shipFolder_(ship) {
   return f;
 }
 
-function typeFolder_(ship, type) { return childFolder_(shipFolder_(ship), safeName_(type.ma_loai + '_' + type.ten_loai)); }
+function typeFolder_(ship, type) { return childFolder_(isBoatType_(type) ? childFolder_(shipFolder_(ship), APP.BOAT_FOLDER) : shipFolder_(ship), safeName_(type.ma_loai + '_' + type.ten_loai)); }
 function archiveFolder_(ship) { return childFolder_(shipFolder_(ship), APP.ARCHIVE_FOLDER); }
 
 function moveToArchive_(ship, fileIds) {
@@ -916,6 +948,7 @@ function hSaveDoc_(u, p) {
   var maLoai = isNew ? String(p.ma_loai || '') : doc.ma_loai;
   var type = types[maLoai];
   if (!type) fail_('Loại giấy tờ không hợp lệ.');
+  if (isBoatType_(type) && !hasBoat_(ship)) fail_('Tàu này đang được đánh dấu là không có xuồng. Quản trị viên bật lại trong "Sửa thông tin tàu".');
   if (isNew && type.trang_thai === STOPPED) fail_('Loại giấy này đã ngừng sử dụng.');
 
   var so = str_(p.so_hieu), cq = str_(p.co_quan_cap), cap = str_(p.ngay_cap), het = str_(p.ngay_het_han), note = str_(p.ghi_chu);
@@ -1210,6 +1243,9 @@ function hSaveShip_(u, p) {
   s.ten_tau = ten; s.so_dang_ky = str_(p.so_dang_ky); s.loai_tau = str_(p.loai_tau);
   s.trang_thai = p.trang_thai === STOPPED ? STOPPED : ACTIVE;
   s.nguoi_phu_trach = phuTrach; s.cong_khai = p.cong_khai ? 'TRUE' : 'FALSE'; s.ghi_chu = str_(p.ghi_chu); s.sua_luc = now;
+  if (p.co_xuong !== undefined) { // giao diện cũ không gửi các mục này: giữ nguyên
+    s.co_xuong = p.co_xuong ? 'TRUE' : 'FALSE'; s.xuong_ten = str_(p.xuong_ten); s.xuong_so_dk = str_(p.xuong_so_dk); s.xuong_ghi_chu = str_(p.xuong_ghi_chu);
+  }
   if (!s.public_token) s.public_token = randomToken_().slice(0, 24);
   if (existing) ships.update(s); else s = ships.insert(s);
   shipFolder_(s);
@@ -1326,16 +1362,17 @@ function hSaveType_(u, p) {
   if (!ten) fail_('Nhập tên loại giấy.');
   var ma = p.ma_loai ? String(p.ma_loai) : slug_(ten);
   if (!ma) fail_('Tên loại giấy không hợp lệ.');
-  var existing = types.by('ma_loai', ma);
-  if (!p.ma_loai) { var base = ma, n = 2; while (types.by('ma_loai', ma)) ma = base + '_' + (n++); existing = null; }
+  var known = function (code) { return allTypes_().filter(function (t) { return t.ma_loai === code; })[0] || null; };
+  var existing = known(ma);
+  if (!p.ma_loai) { var base = ma, n = 2; while (known(ma)) ma = base + '_' + (n++); existing = null; }
   else if (!existing) fail_('Không tìm thấy loại giấy.', 'NOT_FOUND');
   var moc = String(p.moc_nhac || '').split(/[,;\s]+/).map(function (x) { return parseInt(x, 10); }).filter(function (x) { return x > 0 && x < 1000; });
-  var rec = existing || { ma_loai: ma };
+  var rec = existing || { ma_loai: ma, doi_tuong: p.xuong ? BOAT : '' }; // tàu hay xuồng: chọn khi tạo, không đổi về sau
   rec.ten_loai = ten; rec.co_thoi_han = p.co_thoi_han ? 'TRUE' : 'FALSE';
   rec.thoi_han_thang = p.co_thoi_han ? String(int_(p.thoi_han_thang, '') === '' ? '' : int_(p.thoi_han_thang, 0)) : '';
   rec.bat_buoc = p.bat_buoc ? 'TRUE' : 'FALSE'; rec.moc_nhac = moc.join(','); rec.thu_tu = String(int_(p.thu_tu, types.all().length + 1));
   rec.trang_thai = p.trang_thai === STOPPED ? STOPPED : ACTIVE;
-  if (existing) types.update(rec); else types.insert(rec);
+  if (rec._row) types.update(rec); else types.insert(rec);
   logAction_(u, existing ? 'sua_loai_giay' : 'them_loai_giay', ma, ten);
   return hListTypes_();
 }
@@ -1415,7 +1452,7 @@ function hPublicShip_(_, p) {
   var docs = T_('HoSo').filter(function (d) { return d.ma_tau === s.ma_tau && isLive_(d) && d.cong_khai === 'TRUE'; })
     .map(function (d) {
       var o = docOut_(d, types, today, threshold, null);
-      return { id: o.id, ten_loai: o.ten_loai, so_hieu: o.so_hieu, co_quan_cap: o.co_quan_cap, ngay_cap: o.ngay_cap, ngay_het_han: o.ngay_het_han, status: o.status, status_label: o.status_label, files: o.files.map(function (f) { return { id: f.id, name: f.name, mime: f.mime }; }), thu_tu: int_((types[d.ma_loai] || {}).thu_tu, 99) };
+      return { id: o.id, ten_loai: o.ten_loai, so_hieu: o.so_hieu, co_quan_cap: o.co_quan_cap, ngay_cap: o.ngay_cap, ngay_het_han: o.ngay_het_han, status: o.status, status_label: o.status_label, files: o.files.map(function (f) { return { id: f.id, name: f.name, mime: f.mime }; }), thu_tu: typeOrder_(types[d.ma_loai] || {}) };
     }).sort(function (a, b) { return a.thu_tu - b.thu_tu; });
   return { ship: { ten_tau: s.ten_tau, ma_tau: s.ma_tau, so_dang_ky: s.so_dang_ky, loai_tau: s.loai_tau }, docs: docs, today: today, name: config_().ten_he_thong };
 }

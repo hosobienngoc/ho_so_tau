@@ -212,7 +212,7 @@ test('tổng quan: đếm hết hạn, sắp hết hạn, thiếu giấy bắt b
   env.ok(admin, 'saveDoc', { ma_tau: 'A', ma_loai: 'BAO_HIEM', ngay_het_han: addDays(200), uploads: up });
   const d = env.ok(admin, 'dashboard');
   assert.equal(d.today, '2026-12-12');
-  assert.deepEqual([d.counts.expired, d.counts.soon, d.counts.missing, d.counts.ships, d.counts.ok_ships], [1, 1, 4, 2, 0]);
+  assert.deepEqual([d.counts.expired, d.counts.soon, d.counts.missing, d.counts.ships, d.counts.ok_ships], [1, 1, 10, 2, 0]); // tàu B thiếu 4 giấy, mỗi xuồng thiếu 3
   assert.equal(d.items[0].status_label, 'Hết hạn 3 ngày');
   assert.equal(d.items[1].status_label, 'Còn 20 ngày');
   // lịch hết hạn: mọi giấy có hạn còn hiện hành, kể cả còn xa; giấy vô thời hạn không có
@@ -222,13 +222,13 @@ test('tổng quan: đếm hết hạn, sắp hết hạn, thiếu giấy bắt b
   assert.equal(d.calendar.find((c) => c.d === addDays(-3)).status, 'expired');
   const e = env.ok(editor, 'dashboard');
   assert.equal(e.counts.ships, 1);
-  assert.equal(e.counts.missing, 0);
+  assert.equal(e.counts.missing, 3, 'tàu A chỉ còn thiếu giấy của xuồng');
   const ships = env.ok(admin, 'listShips');
   assert.equal(ships.find((s) => s.ma_tau === 'A').overall, 'expired');
   assert.equal(ships.find((s) => s.ma_tau === 'B').overall, 'missing');
   // loại giấy ngừng dùng thì không còn báo thiếu
   env.ok(admin, 'saveType', { ma_loai: 'VSATTP', ten_loai: 'Vệ sinh an toàn thực phẩm', co_thoi_han: true, bat_buoc: true, trang_thai: 'Ngừng', thu_tu: 3 });
-  assert.equal(env.ok(admin, 'dashboard').counts.missing, 3);
+  assert.equal(env.ok(admin, 'dashboard').counts.missing, 9);
 });
 
 test('trang công khai: chỉ hiện giấy được công khai, đổi link vô hiệu link cũ', () => {
@@ -487,7 +487,7 @@ test('loại giấy và cấu hình: thêm loại mới, kiểm tra giá trị, 
   const t = types.find((x) => x.ten_loai === 'Giấy phép kinh doanh');
   assert.equal(t.ma_loai, 'GIAY_PHEP_KINH_DOANH');
   assert.equal(t.moc_nhac, '90,30');
-  assert.equal(env.ok(editor, 'listTypes').length, 5);
+  assert.equal(env.ok(editor, 'listTypes').length, 8, '4 loại của tàu, 1 loại mới, 3 loại của xuồng');
   assert.match(env.api(admin, 'saveConfig', { values: { mk_toi_thieu: '2' } }).error, /từ 4/);
   assert.match(env.api(admin, 'saveConfig', { values: { gio_nhac: '25' } }).error, /0 đến 23/);
   env.ok(admin, 'saveConfig', { values: { gio_nhac: '8', mk_toi_thieu: '6' } });

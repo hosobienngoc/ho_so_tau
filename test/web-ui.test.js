@@ -370,7 +370,7 @@ test('GitHub Pages: trang tàu có thống kê dưới tên tàu, giấy sắp h
     await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
     await p.waitForSelector('.sstats');
     const st = await p.$$eval('.sstat', (b) => b.map((x) => x.dataset.sf + '=' + x.querySelector('b').textContent));
-    assert.deepEqual(st, ['all=3', 'expired=0', 'soon=1', 'missing=1']);
+    assert.deepEqual(st, ['all=3', 'expired=0', 'soon=1', 'missing=4']);
     // mặc định: sắp hết hạn lên đầu, vô thời hạn xuống cuối
     assert.deepEqual(await order(p), ['Bảo hiểm', 'Đăng kiểm', 'Vệ sinh an toàn thực phẩm', 'Đăng ký']);
     await shot('w11-thong-ke-sap-xep-' + name, p);
