@@ -56,3 +56,28 @@ test('giấy đăng kiểm: ảnh xoay ngang được xoay để đọc, điền
   assert.equal(await p.inputValue('#tCh'), 'Định kỳ, Hàng năm, Trên đà, Trung gian');
   assert.deepEqual(errors, []);
 });
+
+test('ô ngày không đè nhau, không tràn khung, kể cả khi máy bỏ qua box-sizing như iPhone', async () => {
+  const p = await (await browser.newContext({ ...devices['iPhone 13'], viewport: { width: 430, height: 800 } })).newPage();
+  await p.goto(srv.webUrl + '?tau=BN-01');
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.click('#groups [data-add=DANG_KIEM]'); await p.waitForSelector('#dH3');
+  await p.addStyleTag({ content: 'input[type=date]{box-sizing:content-box!important}' });
+  await p.fill('#dCap', '2026-11-26');
+  for (const [i, v] of ['2028-07-21', '2027-06-21', '2027-06-21'].entries()) await p.fill('#dH' + i, v);
+  for (const width of [320, 375, 390, 430, 700, 1280]) {
+    await p.setViewportSize({ width, height: 800 });
+    const bad = await p.evaluate(() => {
+      const box = (e) => e.getBoundingClientRect(), form = box(document.querySelector('#dfF')), han = box(document.querySelector('.hanbox')), out = [];
+      const ins = [...document.querySelectorAll('#dfF input[type=date]')];
+      ins.forEach((a, i) => {
+        const r = box(a), lim = a.dataset.han ? han : form;
+        if (r.right > lim.right + 0.5 || r.left < lim.left - 0.5 || r.width < 150) out.push(a.id + ' ' + r.left + '-' + r.right);
+        ins.slice(i + 1).forEach((b) => { const q = box(b); if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) out.push(a.id + ' đè ' + b.id); });
+      });
+      return out;
+    });
+    assert.deepEqual(bad, [], 'bề rộng ' + width);
+    if (width === 430 || width === 1280) { await p.locator('.hanbox').scrollIntoViewIfNeeded(); await p.screenshot({ path: path.join(SHOTS, 'han-can-doi-' + width + '.png') }); }
+  }
+});
