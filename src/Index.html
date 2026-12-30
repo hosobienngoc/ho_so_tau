@@ -170,6 +170,12 @@ h3{font-size:15px;margin:0}
 .fld label{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
 .fld .hint{font-size:12px;color:var(--ink2);margin-top:3px}
 .fld input[type=text],.fld input[type=password],.fld input[type=date],.fld input[type=email],.fld input[type=tel],.fld input[type=number],.fld select,.fld textarea{width:100%;border:1px solid #DCCFD2;border-radius:8px;padding:9px 11px;background:#fff}
+/* iPhone tính bề rộng ô ngày không gồm đệm và viền (bỏ qua box-sizing) nên ô tràn và đè lên nhau:
+   bỏ kiểu mặc định của máy, và để ô giãn theo khung thay vì width:100% */
+.fld:has(>input[type=date]){display:flex;flex-direction:column}
+.fld input[type=date]{-webkit-appearance:none;appearance:none;width:auto;min-width:0;min-height:42px;text-align:left}
+.fld input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+.fld input[type=date]:disabled{background:#f7f3f4;color:var(--ink);-webkit-text-fill-color:var(--ink);opacity:1}
 .fld textarea{min-height:70px;resize:vertical}
 .fld input:focus,.fld select:focus,.fld textarea:focus{outline:2px solid rgba(139,30,46,.25);border-color:var(--brand)}
 .check{display:flex;align-items:center;gap:8px;font-weight:600}
@@ -368,6 +374,11 @@ input.ocr-fill{background:#fffbe0;box-shadow:0 0 0 2px #f5d34a inset}
   .modal-bg{padding:0;display:block;overflow-x:hidden}
   .form>*{min-width:0}
   .fld input,.fld select,.fld textarea{max-width:100%}
+  /* Mỗi hạn một dòng: tên bên trái, ngày bên phải, để ngày dạng dài của iPhone ("ngày 21 thg 6, 2027") không bị cắt */
+  .hangrid{grid-template-columns:1fr;gap:8px}
+  .hangrid .fld{flex-direction:row!important;align-items:center;gap:10px}
+  .hangrid label{flex:0 0 84px;margin:0}
+  .hangrid input[type=date]{flex:1 1 0}
   .modal:not(.sm){overflow-x:clip}
   .modal:not(.sm){max-width:none;min-height:100%;border-radius:0;display:flex;flex-direction:column}
   .modal:not(.sm) .modal-h{position:sticky;top:0;background:#fff;z-index:2;padding:12px 14px;padding-top:calc(12px + env(safe-area-inset-top))}
