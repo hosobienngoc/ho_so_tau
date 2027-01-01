@@ -333,6 +333,39 @@ test('GitHub Pages: bấm giấy cần gia hạn ở Tổng quan mở thẳng ch
   assert.deepEqual(errors, []);
 });
 
+test('GitHub Pages: đổi số ngày báo trước thành 60 trong Cấu hình thì mục Cần gia hạn và chú thích lịch đổi theo', async () => {
+  const env = srv.env;
+  const tok = env.ok(null, 'login', { username: 'admin', password: '2468' }).token;
+  const today = env.ok(tok, 'dashboard').today;
+  const file = { name: 'a.jpg', mime: 'image/jpeg', data: fs.readFileSync(path.join(FX, 'dangkiem.jpg')).toString('base64') };
+  const inDays = (n) => new Date(Date.parse(today + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  env.ok(tok, 'saveShip', { isNew: true, ma_tau: 'BN-60', ten_tau: 'Biển Ngọc 60' });
+  env.ok(tok, 'saveDoc', { ma_tau: 'BN-60', ma_loai: 'BAO_HIEM', so_hieu: 'CON-60', ngay_cap: today, ngay_het_han: inDays(60), uploads: [file] });
+  env.ok(tok, 'saveDoc', { ma_tau: 'BN-60', ma_loai: 'DANG_KIEM', so_hieu: 'CON-61', ngay_cap: today, ngay_het_han: inDays(61), uploads: [file] });
+  const { ctx, p } = await newPage({ viewport: { width: 1280, height: 900 } });
+  await p.goto(srv.webUrl);
+  await p.fill('#lu', 'admin'); await p.fill('#lp', '2468'); await p.click('#lb');
+  await p.waitForSelector('.cal-legend');
+  const due = p.locator('.card', { has: p.locator('h2', { hasText: /^Cần gia hạn$/ }) });
+  assert.match(await p.textContent('.cal-legend'), /Hết hạn trong 30 ngày/);
+  assert.equal(await due.locator('tr', { hasText: 'CON-60' }).count(), 0);
+  await p.click('.nav button[data-v=admin]');
+  await p.click('.tabs button[data-t=config]');
+  await p.fill('[data-k=nguong_sap_het_han]', '60');
+  await shot('w14-cau-hinh-60-ngay', p);
+  await p.click('#cfS');
+  await p.locator('.toast', { hasText: 'Đã lưu cấu hình' }).waitFor();
+  await p.click('.nav button[data-v=dash]');
+  await p.waitForSelector('.cal-legend');
+  assert.match(await p.textContent('.cal-legend'), /Hết hạn trong 60 ngày/);
+  assert.equal(await due.locator('tr', { hasText: 'CON-60' }).count(), 1, 'còn đúng 60 ngày thì hiện');
+  assert.equal(await due.locator('tr', { hasText: 'CON-61' }).count(), 0, 'còn 61 ngày thì chưa hiện');
+  await shot('w15-can-gia-han-60-ngay', p);
+  env.ok(tok, 'saveConfig', { values: { nguong_sap_het_han: '30' } });
+  await ctx.close();
+  assert.deepEqual(errors, []);
+});
+
 test('GitHub Pages: điện thoại còn giữ trang cũ thì tự tải bản mới một lần (không lặp)', async () => {
   const { ctx, p } = await newPage({ viewport: { width: 400, height: 800 } });
   const cur = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'dist', 'web', 'version.json'), 'utf8')).build;
