@@ -666,7 +666,7 @@ function viewDash() {
       (miss ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="width:30%">Tàu</th><th>Giấy bắt buộc chưa có</th></tr></thead><tbody>' + miss + '</tbody></table></div>' : '<div class="empty">Tất cả tàu đã có đủ giấy bắt buộc.</div>') +
       '</div>';
     $$('tr[data-ship],tr[data-hd]', main).forEach(openRow);
-    drawCalendar($('#calCard'), (d.calendar || []).concat((hds || []).map(function (x) { return { d: x.d, hd: x.id, ten_tau: x.doi_tac, ten_loai: x.ten, so_hieu: x.so_hieu, status: x.status }; })), d.today);
+    drawCalendar($('#calCard'), (d.calendar || []).concat((hds || []).map(function (x) { return { d: x.d, hd: x.id, ten_tau: x.doi_tac, ten_loai: x.ten, so_hieu: x.so_hieu, status: x.status }; })), d.today, d.threshold);
     $$('.stat', main).forEach(function (b) { b.onclick = function () { S.shipFilter = b.dataset.f; go('ships'); }; });
   }).catch(function (e) { main.innerHTML = '<div class="err">' + esc(errMsg(e)) + '</div>'; });
 }
@@ -688,7 +688,7 @@ function openRow(tr) {
 var MONTHS = ['Tháng 1', 'Tháng 2', 'Tháng 3', 'Tháng 4', 'Tháng 5', 'Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11', 'Tháng 12'];
 function ymd(y, m, d) { return y + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0'); }
 
-function drawCalendar(card, events, today) {
+function drawCalendar(card, events, today, threshold) {
   var byDay = {};
   events.forEach(function (e) { (byDay[e.d] = byDay[e.d] || []).push(e); });
   var ty = +today.slice(0, 4), tm = +today.slice(5, 7) - 1;
@@ -719,7 +719,7 @@ function drawCalendar(card, events, today) {
     card.innerHTML = '<div class="card-b cal-head"><h2>Lịch hết hạn giấy tờ</h2><div class="spacer"></div><div class="cal-nav">' +
       '<button class="btn sm" data-cal="-1" aria-label="Tháng trước">‹</button><b class="cal-title">' + MONTHS[cur.m] + ' / ' + cur.y + '</b><button class="btn sm" data-cal="1" aria-label="Tháng sau">›</button>' +
       '<button class="btn sm ghost" data-cal="0">Hôm nay</button></div></div>' +
-      '<div class="cal-legend small muted"><span><i class="dot expired"></i> Đã/đến hạn</span><span><i class="dot soon"></i> Hết hạn trong 30 ngày</span><span><i class="dot ok"></i> Còn xa</span><span class="spacer"></span><span>' + inMonth.length + ' giấy hết hạn trong tháng</span></div>' +
+      '<div class="cal-legend small muted"><span><i class="dot expired"></i> Đã/đến hạn</span><span><i class="dot soon"></i> Hết hạn trong ' + (threshold || 30) + ' ngày</span><span><i class="dot ok"></i> Còn xa</span><span class="spacer"></span><span>' + inMonth.length + ' giấy hết hạn trong tháng</span></div>' +
       '<div class="cal"><div class="cal-w">T2</div><div class="cal-w">T3</div><div class="cal-w">T4</div><div class="cal-w">T5</div><div class="cal-w">T6</div><div class="cal-w">T7</div><div class="cal-w">CN</div>' + cells + '</div>' +
       '<div class="cal-list"><div class="card-b" style="padding-bottom:8px"><h3>' + (sel ? 'Ngày ' + vn(sel) : 'Trong ' + MONTHS[cur.m].toLowerCase() + ' / ' + cur.y) + (sel ? ' <button class="btn sm ghost" data-clear="1">Xem cả tháng</button>' : '') + '</h3></div><div class="tbl-wrap">' + listHtml + '</div></div>';
     $$('[data-cal]', card).forEach(function (b) { b.onclick = function () { var k = +b.dataset.cal; sel = null; if (!k) cur = { y: ty, m: tm }; else { var m = cur.m + k; cur = { y: cur.y + Math.floor(m / 12), m: (m % 12 + 12) % 12 }; } render(); }; });
